@@ -173,15 +173,14 @@
 #trip-map .trip-choice input:checked + button { background: #e2f2f4; font-weight: bold; }
 #trip-map .trip-service { font-weight: bold; color: #143b55; }
 #trip-map .trip-action {
-    display: inline-block; width: 20px; height: 20px; vertical-align: middle;
-    background: #116553; color: white; border-radius: 50%; margin: 0 3px;
+    display: inline-block; width: 15px; height: 15px; vertical-align: middle;
+    color: #546b77; margin: 0 2px;
 }
-#trip-map .trip-action svg { display: block; width: 80%; height: 80%; margin: 10%; }
-#trip-map .trip-exit { background: #9c421e; }
-#trip-map .trip-change { background: #254670; }
+#trip-map .trip-action svg { display: block; width: 100%; height: 100%; }
 #trip-map .trip-labels .trip-action {
-    position: absolute; top: 0; left: 0; margin: 0; border: 2px solid white;
-    box-sizing: content-box; box-shadow: 0 1px 3px #142b3866;
+    position: absolute; top: 0; left: 0; margin: 0;
+    box-sizing: border-box; width: 18px; height: 18px; padding: 1px;
+    border: 1px solid #879ba5; border-radius: 50%; background: white; color: #354f5c;
 }
 #trip-map .trip-walk {
     display: grid;

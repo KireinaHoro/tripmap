@@ -82,3 +82,19 @@ assert.equal(browser.segmentTarget(segments, day, [2,3], 1), 4);
 assert.equal(browser.segmentTarget(segments, day, [4], 1), 6);
 assert.equal(browser.segmentTarget(segments, day, [2,3], -1), 0);
 assert.equal(browser.segmentTarget(segments, {ids:[0], groups:[[0]]}, [0], 1), 2);
+
+const roundTrip = [
+    {line: 'a', via: ['a','b'], next: 'end'}, walk('park'),
+    {line: 'a', via: ['b','a'], next: 'end'}
+];
+const directional = browser.stationActions(roundTrip);
+const paired = browser.stackActions(roundTrip, directional);
+assert.equal(paired[0].end, 'reentry');
+assert.equal(paired[2].start, null);
+assert.equal(directional[0].end, 'exit');
+assert.equal(directional[2].start, 'entry');
+roundTrip[2].via[0] = 'c';
+assert.equal(browser.stackActions(roundTrip, directional)[0].end, 'exit');
+assert.deepEqual([...browser.markerActions(new Set(['exit', 'entry']))], ['reentry']);
+assert.deepEqual([...browser.markerActions(new Set(['entry', 'exit', 'change']))], ['reentry', 'change']);
+assert.deepEqual([...browser.markerActions(new Set(['exit']))], ['exit']);

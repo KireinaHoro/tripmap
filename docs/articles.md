@@ -47,11 +47,11 @@ Checkboxes and Ctrl-click (Command-click on Mac) combine selections.
 Whole trip clears the selection. Scrolling across an article anchor
 highlights its rows and brings them into view.
 
-Green and rust
-door symbols mark entry from a walk and exit to a walk. Independent return
-rides that retrace the same line show exit and re-entry even without a
-recorded walk. Opposing arrows mark a change of vehicle. Through services
-keep a plain station dot at the line boundary.
+Doorway arrows indicate entry or exit. A two-way doorway marks an exit
+and return to the same stop, including a visit between independent rides.
+The map shows a single direction when only one of those rides is selected.
+Opposing arrows mark a change of vehicle. Through services keep a plain
+station dot at the line boundary.
 
 Walking rows use the dashed route colour and show the approximate length
 of the mapped tracks. This excludes gaps and may differ from the recorded

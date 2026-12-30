@@ -85,6 +85,27 @@ function stationActions(legs) {
     });
 }
 
+// The stack always shows both legs. The map may show just one direction.
+function stackActions(legs, actions) {
+    const result = actions.map(action => ({...action}));
+    let previous;
+    for (const [i, leg] of legs.entries()) {
+        if (leg.mode === 'walk') continue;
+        if (actions[i].start === 'entry' && actions[previous]?.end === 'exit' &&
+            legs[previous].via.at(-1) === leg.via[0]) {
+            result[previous].end = 'reentry';
+            result[i].start = null;
+        }
+        previous = i;
+    }
+    return result;
+}
+
+function markerActions(roles) {
+    if (!roles.has('entry') || !roles.has('exit')) return [...roles];
+    return ['reentry', ...[...roles].filter(role => role !== 'entry' && role !== 'exit')];
+}
+
 function serviceHeading(legs, i) {
     const previous = legs[i-1];
     const service = legs[i].service;
@@ -120,6 +141,7 @@ function toggleSegments(selected, ids, checked) {
 const symbols = {
     entry: ['Enter from walk', 'M12 3H20V21H12 M3 12H15 M10 7L15 12L10 17'],
     exit: ['Exit to walk', 'M12 3H4V21H12 M9 12H21 M16 7L21 12L16 17'],
+    reentry: ['Exit and re-enter', 'M13 3H21V21H13 M2 12H17 M6 8L2 12L6 16 M13 8L17 12L13 16'],
     change: ['Change trains', 'M3 7H20L16 3 M21 17H4L8 21']
 };
 
@@ -235,7 +257,9 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     }
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
-    const actions = days.flatMap(day => stationActions(day.legs));
+    const dailyActions = days.map(day => stationActions(day.legs));
+    const actions = dailyActions.flat();
+    const itineraryActions = days.flatMap((day, i) => stackActions(day.legs, dailyActions[i]));
     const expand = ids => [...new Set(ids.flatMap(i => rides[i]))]
         .filter(i => legs[i].mode !== 'gap').sort((a,b) => a-b);
     const colors = Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, lineColor(id, line)]));
@@ -401,7 +425,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         icon.setAttribute('role', 'img');
         icon.setAttribute('aria-label', title);
         icon.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
-            path + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+            path + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
         return icon;
     }
     function prepareLabels(events) {
@@ -409,7 +433,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         labels.replaceChildren();
         entries.length = 0;
         for (const [id, roles] of events) {
-            if (markers.has(id)) icons.set(id, [...roles].map(role => pictogram(labels, role)));
+            if (markers.has(id)) icons.set(id, markerActions(roles).map(role => pictogram(labels, role)));
         }
         function addLabel(ids, name, station, points) {
             const node = element(labels, 'div');
@@ -456,10 +480,10 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             if (!map.hasLayer(marker)) continue;
             const {x, y} = map.latLngToContainerPoint(marker.getLatLng());
             const group = icons.get(id);
-            const r = group ? 13 : 7;
-            const halfWidth = group ? 12 * group.length : r;
+            const r = group ? 10 : 7;
+            const halfWidth = group ? 9 * group.length : r;
             group?.forEach((icon, n) => {
-                icon.style.transform = 'translate(' + (x-halfWidth+24*n) + 'px,' + (y-12) + 'px)';
+                icon.style.transform = 'translate(' + (x-halfWidth+18*n) + 'px,' + (y-9) + 'px)';
             });
             placed.push({left: x-halfWidth, right: x+halfWidth, top: y-r, bottom: y+r});
         }
@@ -512,7 +536,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             label.title = line.en || '';
             const endpoints = element(row, 'span');
             endpoints.lang = language;
-            const {start, end} = actions[i];
+            const {start, end} = itineraryActions[i];
             if (start !== 'change') pictogram(endpoints, start);
             sign(endpoints, leg.line, true);
             endpoints.append(via[0].name + ' → ' + via.at(-1).name);
