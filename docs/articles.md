@@ -32,6 +32,12 @@ picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
+Click a name to select it alone, or use checkboxes to combine rides, walks
+or days. Whole trip clears the selection. The bottom panel lists the service
+once above its lines. Green and rust door symbols mark entry from a walk
+and exit to a walk. Opposing arrows mark a change of vehicle. Through
+services keep a plain station dot at the line boundary.
+
 Use the arrows beside the picker to step through rides and walks in
 chronological order. The first forward step from the overview selects
 the first leg. Stepping back from that leg restores the overview.

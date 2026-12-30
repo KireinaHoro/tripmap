@@ -29,8 +29,20 @@ assert.deepEqual([...rides[3]], [3]);
 assert.equal(browser.lineColor('a', {color: '#127BCD'}), '#127BCD');
 assert.equal(browser.lineColor('jr-nara', {}), browser.lineColor('jr-nara', {}));
 
-const line = {name: '南海本線', en: 'Nankai Main Line'};
-const southern = {service: {name: '特急サザン', en: 'Limited Express Southern'}};
-assert.equal(browser.rideLabel(line, southern), '南海本線 · 特急サザン');
-assert.equal(browser.rideLabel(line, southern, 'en'), 'Nankai Main Line · Limited Express Southern');
-assert.equal(browser.rideLabel(line, {}), '南海本線');
+const service = {name: '快速急行'};
+const timeline = [walk('in'),
+    {line: 'a', via: ['a','b'], service, next: 'through'},
+    {line: 'b', via: ['b','c'], service, next: 'transfer'},
+    {line: 'c', via: ['c','d'], service, next: 'end'}, walk('out')];
+const actions = browser.stationActions(timeline);
+assert.equal(actions[1].start, 'entry');
+assert.equal(actions[1].end, null);
+assert.equal(actions[2].start, null);
+assert.equal(actions[2].end, 'change');
+assert.equal(actions[3].start, 'change');
+assert.equal(actions[3].end, 'exit');
+assert.equal(browser.serviceHeading(timeline, 1), service);
+assert.equal(browser.serviceHeading(timeline, 2), undefined);
+assert.equal(browser.serviceHeading(timeline, 3), service);
+assert.deepEqual([...browser.toggleSegments([3], [1,2,3], true)], [1,2,3]);
+assert.deepEqual([...browser.toggleSegments([1,2,3], [1,2], false)], [3]);
