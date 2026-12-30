@@ -106,7 +106,8 @@ Multiple platforms in one N02_005g group share a marker, by default on
 the first matching service. A station override selects a marker or
 disambiguates groups. Routing still uses the appropriate line's platform.
 The graph splits station sections at their length midpoints, rounds
-coordinates to nine decimal places and joins coincident endpoints. It
+coordinates to nine decimal places and joins section endpoints to matching vertices, including those inside
+other sections. Two crossing interiors alone do not form a junction. It
 chooses the shortest undirected path through the supplied anchors within
 the allowed lines. Put additional anchors in the archive to constrain
 branches. This reconstruction cannot prove a train's stopping pattern,

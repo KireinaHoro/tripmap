@@ -4,6 +4,14 @@ from tripmap.mlit import graph, resolve, trace
 
 
 class RoutingTests(unittest.TestCase):
+    def test_branch_meets_interior_vertex(self):
+        a, junction, b, c, d = [[n, 35] for n in range(5)]
+        edges = graph(iter([[a, junction, b], [c, junction]]))
+        self.assertEqual(trace(edges, [a, c]), [a, junction, c])
+        self.assertEqual(trace(edges, [c, a]), [c, junction, a])
+        crossing = graph([[a, junction, b], [c, junction, d]])
+        self.assertIsNone(trace(crossing, [a, c]))
+
     def test_ordered_anchors(self):
         a, b, c, d = [[n, 35] for n in range(4)]
         via = [1.5, 36]

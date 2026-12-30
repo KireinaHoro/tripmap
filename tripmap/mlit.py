@@ -84,7 +84,20 @@ def midpoint(coords):
 def graph(sections, platforms=()):
     edges = defaultdict(list)
 
+    # A branch can end on a vertex inside a longer section (e.g. 中公園).
+    # Do not turn crossings between two interior vertices into junctions.
+    sections = list(sections)
+    endpoints = {tuple(p) for coords in sections for p in (coords[0], coords[-1])}
+
     def add(coords):
+        start = 0
+        for i in range(1, len(coords) - 1):
+            if tuple(coords[i]) in endpoints:
+                link(coords[start:i+1])
+                start = i
+        link(coords[start:])
+
+    def link(coords):
         cost = sum(map(distance, coords, coords[1:]))
         for path in (coords, coords[::-1]):
             edges[tuple(path[0])].append((cost, path))
