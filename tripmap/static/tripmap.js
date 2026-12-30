@@ -75,7 +75,16 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     canvas.className = 'trip-canvas';
     const info = element(details, 'div');
     info.className = 'trip-info';
-    const map = L.map(canvas, {scrollWheelZoom: false, preferCanvas: true});
+    // Leaflet 1.9 scales the previous canvas bitmap throughout flyTo. Project
+    // at the current fractional zoom before Canvas._update redraws the paths.
+    const FlightCanvas = L.Canvas.extend({
+        _onZoom(event) {
+            if (!event.flyTo) return L.Canvas.prototype._onZoom.call(this, event);
+            this._onZoomEnd();
+            this._update();
+        }
+    });
+    const map = L.map(canvas, {scrollWheelZoom: false, renderer: new FlightCanvas()});
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
