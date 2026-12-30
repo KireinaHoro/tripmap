@@ -200,6 +200,9 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     const overviewButton = control(dots, 'All', 'Whole trip');
     overviewButton.onclick = () => show([]);
     const nextDay = control(navigation, '»', 'Next day');
+    const hint = element(navigation, 'small', 'Ctrl-click or Cmd-click to select multiple days.');
+    hint.id = 'trip-day-hint';
+    dots.setAttribute('aria-describedby', hint.id);
     const layout = element(details, 'div');
     layout.className = 'trip-layout';
     const canvas = element(layout, 'div');
