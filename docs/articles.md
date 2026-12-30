@@ -32,22 +32,22 @@ picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
-The date picker selects a whole day. The segment picker lists that day's
-walks and rides. From the overview it shows the first day. If the selection
-spans several days it shows the last selected day. Article sections follow
-scrolling and stay out of both menus.
+The picker and its dots select whole days. Use « and » to change days.
+The itinerary sits to the right of a wide map and below a narrow one.
+Click a date heading to select its day or a row to focus on one ride or
+walk. The other rows stay in the list and dim. A through service occupies
+one row with its name above the individual lines.
 
-Each dot selects a day or a segment. Hover for its name. Hollow
-dots mark unselected items ahead, muted dots mark earlier items and
-outlined filled dots show the selection. Use checkboxes or Ctrl-click
-(Command-click on Mac) to combine items. Whole trip clears the selection.
+Use ↑ and ↓ to move between segments. From a whole day with multiple
+segments, ↓ selects its first segment and ↑ its last. Otherwise the
+arrows move beyond the selected rides or walks. Stepping back past the
+start restores the overview. Gaps are skipped.
 
-Use « and » to move by day. From a whole day with multiple segments,
-→ selects its first segment and ← its last. Otherwise ← and → move
-beyond the selected rides or walks. Stepping back past the start restores
-the overview. Gaps are skipped. Through services occupy one dot each.
+Checkboxes and Ctrl-click (Command-click on Mac) combine selections.
+Whole trip clears the selection. Scrolling across an article anchor
+highlights its rows and brings them into view.
 
-The bottom panel lists the service once above its lines. Green and rust
+Green and rust
 door symbols mark entry from a walk and exit to a walk. Independent return
 rides that retrace the same line show exit and re-entry even without a
 recorded walk. Opposing arrows mark a change of vehicle. Through services
