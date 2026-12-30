@@ -11,7 +11,20 @@
     color: #243e50;
 }
 #trip-map summary { cursor: pointer; padding: 8px 12px; font-weight: bold; }
-#trip-map select { width: calc(100% - 20px); margin: 0 10px 8px; }
+#trip-map .trip-toolbar { display: flex; gap: 6px; padding: 0 10px 8px; }
+#trip-map select { flex: 1; min-width: 0; margin: 0; height: 34px; }
+#trip-map button {
+    width: 38px;
+    height: 34px;
+    font-size: 20px;
+    background: #f4f7f8;
+    color: #143b55;
+    border: 1px solid #bccbd2;
+    border-radius: 4px;
+    cursor: pointer;
+}
+#trip-map button:hover:enabled { background: #e0edf2; }
+#trip-map button:disabled { opacity: .4; cursor: default; }
 #trip-map .trip-canvas { height: min(25vh, 260px); background: #e8eff1; }
 #trip-map .trip-info { max-height: 13vh; overflow: auto; padding: 8px 12px; }
 #trip-map .trip-info div + div { margin-top: 5px; }

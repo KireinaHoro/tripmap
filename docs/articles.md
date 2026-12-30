@@ -31,3 +31,9 @@ OpenStreetMap in the reader's browser. The build runs offline. Use the map
 picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
+
+Use the arrows beside the picker to step through individual legs in
+chronological order. The first forward step from the overview selects
+the first leg. Stepping back from that leg restores the overview.
+For a day or journey, the arrows move outside the selected range.
+Unobserved gaps are skipped. A leg without geometry remains selectable.

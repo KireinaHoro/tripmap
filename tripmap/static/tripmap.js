@@ -22,8 +22,19 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
     const details = element(panel, 'details');
     details.open = true;
     element(details, 'summary', 'Trip map');
-    const picker = element(details, 'select');
-    picker.setAttribute('aria-label', 'Explore a day or journey');
+    const toolbar = element(details, 'div');
+    toolbar.className = 'trip-toolbar';
+    function button(symbol, label) {
+        const node = element(toolbar, 'button', symbol);
+        node.type = 'button';
+        node.title = label;
+        node.setAttribute('aria-label', label);
+        return node;
+    }
+    const prev = button('←', 'Previous segment');
+    const picker = element(toolbar, 'select');
+    const next = button('→', 'Next segment');
+    picker.setAttribute('aria-label', 'Explore a day, journey or segment');
     const canvas = element(details, 'div');
     canvas.className = 'trip-canvas';
     const info = element(details, 'div');
@@ -93,7 +104,21 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
         overview.extend(marker.getLatLng());
     }
 
-    function show(ids) {
+    const segments = legs.map((_, i) => i).filter(i => legs[i].mode !== 'gap');
+    let selectedIds = [];
+    function step(direction) {
+        const edge = direction > 0 ? selectedIds.at(-1) ?? -1 : selectedIds[0] ?? 0;
+        const target = direction > 0 ? segments.find(i => i > edge)
+                                     : segments.findLast(i => i < edge);
+        show(target === undefined ? [] : [target]);
+    }
+    prev.onclick = () => step(-1);
+    next.onclick = () => step(1);
+
+    function show(ids, animate = true) {
+        selectedIds = ids;
+        prev.disabled = !ids.length;
+        next.disabled = ids.at(-1) === segments.at(-1);
         picker.value = JSON.stringify(ids);
         info.replaceChildren();
         info.scrollTop = 0;
@@ -144,7 +169,7 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
         const target = bounds.isValid() ? bounds : overview;
         if (target.isValid()) map.fitBounds(target, {
             padding: [26,26], maxZoom: 17,
-            animate: !matchMedia('(prefers-reduced-motion: reduce)').matches && map.getZoom() != null
+            animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches && map.getZoom() != null
         });
         else map.fitWorld();
     }
@@ -155,14 +180,37 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
             show(options.get(picker.value));
         }
     };
+    // Keep the inline footprint while a theme floats the map into its gutter.
+    const origin = document.createElement('div');
+    const space = document.createElement('div');
+    panel.before(origin);
+    panel.after(space);
+    const gutter = () => getComputedStyle(panel).getPropertyValue('--trip-gutter').trim() === '1';
+    let inlineHeight = 0;
+    function dock(reset = false) {
+        if (reset) {
+            panel.classList.remove('trip-docked');
+            space.style.height = '';
+        }
+        if (!panel.classList.contains('trip-docked')) inlineHeight = panel.offsetHeight;
+        const shouldDock = gutter() && origin.getBoundingClientRect().top + inlineHeight < innerHeight * 0.25;
+        panel.classList.toggle('trip-docked', shouldDock);
+        space.style.height = shouldDock ? inlineHeight + 'px' : '';
+    }
+    new ResizeObserver(() => {
+        if (!details.open || !canvas.clientWidth) return;
+        map.invalidateSize({pan: false});
+        show(selectedIds, false);
+    }).observe(canvas);
     let current;
     function follow() {
+        dock();
         const anchor = anchors.filter(a => a.getBoundingClientRect().top <= innerHeight * 0.55).pop() || null;
         if (current === anchor) return;
         current = anchor;
         show(anchor ? JSON.parse(anchor.dataset.tripLegs) : []);
     }
     addEventListener('scroll', follow, {passive: true});
-    addEventListener('resize', follow);
+    addEventListener('resize', () => { dock(true); follow(); });
     follow();
 }

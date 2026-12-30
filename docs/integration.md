@@ -117,3 +117,11 @@ metres and unresolved IDs. Missing connections stay empty. With `--strict`
 or `strict = true`, unresolved railway references fail the build. Bus and
 walking legs are outside this check. Existing archive points and shapes
 take precedence. Review routes after changing the archive or dataset year.
+
+For a desktop layout that starts inline, set `--trip-gutter: 1` on
+`#trip-map` at the theme's wide breakpoint. Use relative positioning with
+zero margins for the inline panel. When its lower edge enters the top
+quarter of the viewport, the renderer adds `.trip-docked` and reserves the
+inline height. Float the docked panel into the gutter with a negative
+right margin and sticky positioning. The renderer refits the selection
+when the canvas changes size. Leave the variable unset on narrow screens.
