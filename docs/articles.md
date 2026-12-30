@@ -35,7 +35,8 @@ appear on its own even if the route shape is missing.
 Click a name to select it alone, or use checkboxes to combine rides, walks
 or days. Whole trip clears the selection. The bottom panel lists the service
 once above its lines. Green and rust door symbols mark entry from a walk
-and exit to a walk. Opposing arrows mark a change of vehicle. Through
+and exit to a walk. Independent return rides that retrace the same line
+show exit and re-entry even without a recorded walk. Opposing arrows mark a change of vehicle. Through
 services keep a plain station dot at the line boundary.
 
 Use the arrows beside the picker to step through rides and walks in

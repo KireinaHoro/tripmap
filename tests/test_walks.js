@@ -46,3 +46,12 @@ assert.equal(browser.serviceHeading(timeline, 2), undefined);
 assert.equal(browser.serviceHeading(timeline, 3), service);
 assert.deepEqual([...browser.toggleSegments([3], [1,2,3], true)], [1,2,3]);
 assert.deepEqual([...browser.toggleSegments([1,2,3], [1,2], false)], [3]);
+
+const visit = [
+    {line: 'portliner', via: ['sannomiya', 'trade-center', 'rccs'], next: 'end'},
+    {line: 'portliner', via: ['rccs', 'trade-center'], next: 'end'}
+];
+assert.equal(browser.stationActions(visit)[0].end, 'exit');
+assert.equal(browser.stationActions(visit)[1].start, 'entry');
+visit[0].next = 'transfer';
+assert.equal(browser.stationActions(visit)[0].end, 'change');

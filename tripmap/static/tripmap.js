@@ -59,14 +59,21 @@ function rideGroups(legs) {
 
 // Use the original neighbours, even when the picker selects disjoint rides.
 function stationActions(legs) {
+    function boundary(a, b) {
+        if (!a?.line || !b?.line || a.next === 'through') return null;
+        if (a.next === 'transfer') return 'change';
+        if (a.via.at(-1) !== b.via[0]) return null;
+        // An independent return ride can follow an unrecorded visit.
+        return a.line === b.line && b.via.slice(1).some(stop => a.via.slice(0, -1).includes(stop))
+            ? 'visit' : 'change';
+    }
     return legs.map((leg, i) => {
         if (!leg.line) return {};
         const before = legs[i-1], after = legs[i+1];
-        const change = (a, b) => a?.line && b?.line && a.next !== 'through' &&
-            (a.next === 'transfer' || a.via.at(-1) === b.via[0]);
+        const start = boundary(before, leg), end = boundary(leg, after);
         return {
-            start: before?.mode === 'walk' ? 'entry' : change(before, leg) ? 'change' : null,
-            end: after?.mode === 'walk' ? 'exit' : change(leg, after) ? 'change' : null
+            start: before?.mode === 'walk' || start === 'visit' ? 'entry' : start,
+            end: after?.mode === 'walk' || end === 'visit' ? 'exit' : end
         };
     });
 }
