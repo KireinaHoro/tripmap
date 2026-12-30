@@ -37,6 +37,6 @@ journey or leg ID. Existing article anchors depend on those IDs.
 
 3. Build the site and use the picker to inspect each day. Check existing
    [section anchors](articles.md) after any edit to order or identifiers.
-   Record local station corrections using [station supplements](integration.md).
+   For Japanese railways, review [MLIT matches and overrides](integration.md#japan-railway-provider).
 4. Commit the reviewed data in the site repository. Keep tickets, private
    reconstruction notes and source GPX files out of both repositories.

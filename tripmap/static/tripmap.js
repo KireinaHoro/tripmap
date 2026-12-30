@@ -33,6 +33,9 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
+    // Prefer the linked site credit when a shape supplies the same plain text.
+    const siteCredit = document.createElement('template');
+    siteCredit.innerHTML = credit || '';
     if (credit) map.attributionControl.addAttribution(credit);
     const legs = days.flatMap(day => day.legs);
     const options = new Map();
@@ -72,7 +75,7 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
         const feature = shapes[leg.shape];
         const path = L.polyline(feature.geometry.coordinates.map(([x,y]) => [y,x]), {
             dashArray: leg.mode === 'walk' ? '5 4' : null,
-            attribution: feature.properties.attribution
+            attribution: feature.properties.attribution && feature.properties.attribution !== siteCredit.content.textContent
                 ? new Option(feature.properties.attribution).innerHTML : null
         }).addTo(map);
         path.bindTooltip(document.createTextNode(leg.journey.replaceAll('-', ' ')));

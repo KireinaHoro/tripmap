@@ -59,3 +59,61 @@ points are filled. Credit the supplement's source in the site configuration.
 The map is sticky within its containing block. Use site CSS to place
 `#trip-map` in a desktop gutter and keep it within the article on small
 screens. Keep the map in the same scrolling container as the article.
+
+## Japan railway provider
+
+The optional MLIT provider builds a new archive before Markdown conversion.
+The source ZIP stays unchanged. Nix fetches the nationwide
+[MLIT N02-24 railway dataset](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html)
+by hash and shares its index across trips. The resolver itself runs offline.
+
+```nix
+tripmap.lib.mkTrip {
+  inherit system;
+  id = "kansai-2026";
+  archive = ./tripmap-data/kansai-2026.trip.zip;
+  overrides = ./tripmap-data/kansai-2026.mlit.json;
+  strict = true;
+}
+```
+
+Pass the resulting directory to the extension or merge its ZIP into the
+site's input directory. Credit MLIT, link the dataset and
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and describe
+how you derived station centres and route paths in the site credits.
+
+For local inspection in the Tripmap development shell, run the following
+from the Tripmap checkout. Replace the example input directory as needed.
+
+```sh
+index=$(nix build .#mlit-index --no-link --print-out-paths)
+python -m tripmap.mlit resolve "$index" /path/to/kansai-2026.trip.zip /tmp/resolved
+```
+
+The optional `--overrides FILE` accepts a JSON object. Station values are
+MLIT N02_005c strings including leading zeros. Line values list allowed
+N02_003 infrastructure names for a service under its existing operator.
+
+```json
+{
+  "stations": {"himeji": "006509"},
+  "lines": {"jr-kobe": ["山陽線", "東海道線"]}
+}
+```
+
+Station matching uses normalised Japanese names, operator and line aliases.
+Multiple platforms in one N02_005g group share a marker, by default on
+the first matching service. A station override selects a marker or
+disambiguates groups. Routing still uses the appropriate line's platform.
+The graph splits station sections at their length midpoints, rounds
+coordinates to nine decimal places and joins coincident endpoints. It
+chooses the shortest undirected path through the supplied anchors within
+the allowed lines. Put additional anchors in the archive to constrain
+branches. This reconstruction cannot prove a train's stopping pattern,
+directional restrictions, historical timetable or exact track.
+
+Inspect `<id>.report.json` for station codes, generated route lengths in
+metres and unresolved IDs. Missing connections stay empty. With `--strict`
+or `strict = true`, unresolved railway references fail the build. Bus and
+walking legs are outside this check. Existing archive points and shapes
+take precedence. Review routes after changing the archive or dataset year.
