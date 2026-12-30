@@ -37,3 +37,9 @@ chronological order. The first forward step from the overview selects
 the first leg. Stepping back from that leg restores the overview.
 For a day or journey, the arrows move outside the selected range.
 Unobserved gaps are skipped. A leg without geometry remains selectable.
+
+Consecutive walking recordings on the same day appear as one walk when
+only gaps separate them. Selecting either recording highlights the entire
+walk. Each recorded path retains its own endpoints, so the map draws no
+line through an unobserved underground passage. A ride or a new day starts
+a separate walk.

@@ -46,6 +46,7 @@
           checkPhase = ''
             python -m unittest discover -s tests
             node --check tripmap/static/tripmap.js
+            node tests/test_walks.js
           '';
         };
       });

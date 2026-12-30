@@ -11,7 +11,43 @@ if (panel) {
     });
 }
 
-function renderTrip({days, lines, stops, shapes, language, credit}) {
+// Keep the source timeline intact for Markdown selectors. A walk may span
+// several GPS recordings, with no evidence of a ride between them.
+function displayTimeline(days) {
+    const positions = [];
+    let offset = 0;
+    const display = days.map(day => {
+        const legs = [];
+        for (let i = 0; i < day.legs.length; i++) {
+            const leg = {...day.legs[i]};
+            const start = i;
+            if (leg.mode === 'walk') {
+                let label = leg.journey.split('-');
+                while (i + 1 < day.legs.length) {
+                    let j = i + 1;
+                    while (day.legs[j]?.mode === 'gap') j++;
+                    const next = day.legs[j];
+                    if (next?.mode !== 'walk') break;
+                    leg.parts ??= [leg.shape];
+                    leg.parts.push(next.shape);
+                    const words = next.journey.split('-');
+                    const mismatch = label.findIndex((word, n) => word !== words[n]);
+                    if (mismatch >= 0) label = label.slice(0, mismatch);
+                    i = j;
+                }
+                if (leg.parts && label.includes('walk')) leg.label = label.join(' ');
+            }
+            for (let n = start; n <= i; n++) positions.push(offset + legs.length);
+            legs.push(leg);
+        }
+        offset += legs.length;
+        return {...day, legs};
+    });
+    return {days: display, remap: ids => [...new Set(ids.map(i => positions[i]))]};
+}
+
+function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) {
+    const {days, remap} = displayTimeline(sourceDays);
     function element(parent, tag, text) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -65,7 +101,7 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
         if (new Set(day.legs.map(x => x.journey)).size > 1) option(group, day.date, ids);
         for (const journey of new Set(day.legs.filter(x => x.mode !== 'gap').map(x => x.journey))) {
             const parts = ids.filter(i => legs[i].journey === journey);
-            option(group, journey.replaceAll('-', ' '), parts);
+            option(group, legs[parts[0]].label || journey.replaceAll('-', ' '), parts);
             if (parts.length > 1) {
                 for (const i of parts) {
                     const leg = legs[i];
@@ -76,20 +112,24 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
     }
     const anchors = [...document.querySelectorAll('[data-trip-legs]')];
     for (const anchor of anchors) {
-        const ids = JSON.parse(anchor.dataset.tripLegs);
+        const ids = remap(JSON.parse(anchor.dataset.tripLegs));
+        anchor.dataset.tripLegs = JSON.stringify(ids);
         option(picker, anchor.previousElementSibling?.textContent || 'Article section', ids);
     }
 
     const overview = L.latLngBounds();
     const paths = legs.map((leg, i) => {
-        if (!leg.shape) return null;
-        const feature = shapes[leg.shape];
-        const path = L.polyline(feature.geometry.coordinates.map(([x,y]) => [y,x]), {
+        const parts = (leg.parts || [leg.shape]).filter(Boolean).map(id => shapes[id]);
+        if (!parts.length) return null;
+        const credits = new Set(parts.map(f => f.properties.attribution).filter(Boolean));
+        credits.delete(siteCredit.content.textContent);
+        // Leaflet treats nested paths as one layer without drawing across gaps.
+        const paths = parts.map(f => f.geometry.coordinates.map(([x,y]) => [y,x]));
+        const path = L.polyline(paths, {
             dashArray: leg.mode === 'walk' ? '5 4' : null,
-            attribution: feature.properties.attribution && feature.properties.attribution !== siteCredit.content.textContent
-                ? new Option(feature.properties.attribution).innerHTML : null
+            attribution: credits.size ? new Option([...credits].join(', ')).innerHTML : null
         }).addTo(map);
-        path.bindTooltip(document.createTextNode(leg.journey.replaceAll('-', ' ')));
+        path.bindTooltip(document.createTextNode(leg.label || leg.journey.replaceAll('-', ' ')));
         path.on('click', () => show([i]));
         overview.extend(path.getBounds());
         return path;
@@ -150,7 +190,7 @@ function renderTrip({days, lines, stops, shapes, language, credit}) {
                 row.title = via.map(stop => stop.en || stop.name).join(' → ');
                 if (leg.confidence !== 'confirmed') element(row, 'small', ' · ' + leg.confidence);
                 if (leg.next !== 'end') element(row, 'small', ' · ' + leg.next);
-            } else row.textContent = leg.journey.replaceAll('-', ' ');
+            } else row.textContent = leg.label || leg.journey.replaceAll('-', ' ');
         });
         for (const [id, marker] of markers) {
             if (stations.has(id)) {
