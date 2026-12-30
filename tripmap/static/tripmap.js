@@ -207,17 +207,21 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
             ? 'Station locations only · track geometry unavailable.'
             : 'Some routes are not mapped yet.');
         const target = bounds.isValid() ? bounds : overview;
-        if (target.isValid()) map.fitBounds(target, {
-            padding: [26,26], maxZoom: 17,
-            animate: animate && !matchMedia('(prefers-reduced-motion: reduce)').matches && map.getZoom() != null
-        });
-        else map.fitWorld();
+        const fit = {padding: [26, 26], maxZoom: 17};
+        if (!target.isValid()) {
+            map.fitWorld();
+        } else if (animate && map.getZoom() != null &&
+                   !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            map.flyToBounds(target, {...fit, duration: 1.2});
+        } else {
+            map.fitBounds(target, {...fit, animate: false});
+        }
     }
     picker.onchange = () => show(options.get(picker.value));
     details.ontoggle = () => {
         if (details.open) {
             map.invalidateSize();
-            show(options.get(picker.value));
+            show(selectedIds, false);
         }
     };
     // Keep the inline footprint while a theme floats the map into its gutter.
