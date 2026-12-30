@@ -9,7 +9,7 @@
         "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"
       ];
     in {
-      lib.mkTrip = { system, id, archive, overrides ? null, strict ? false }:
+      lib.mkTrip = { system, id, archive, index, relations, strict ? false }:
         let
           pkgs = nixpkgs.legacyPackages.${system};
           packages = self.packages.${system};
@@ -17,23 +17,13 @@
         in assert builtins.match "[a-z0-9][a-z0-9_-]*" id != null;
           pkgs.runCommand "tripmap-${id}" {} ''
             cp ${archive} ${id}.trip.zip
-            ${python}/bin/python -m tripmap.mlit resolve ${packages.mlit-index} ${id}.trip.zip "$out" \
-              ${pkgs.lib.optionalString (overrides != null) "--overrides ${overrides}"} \
+            ${python}/bin/python -m tripmap.osm ${index} ${relations} ${id}.trip.zip "$out" \
               ${pkgs.lib.optionalString strict "--strict"}
           '';
       packages = eachSystem (system: let
         pkgs = nixpkgs.legacyPackages.${system};
         py = pkgs.python3Packages;
       in {
-        mlit-index = let
-          source = pkgs.fetchurl {
-            url = "https://nlftp.mlit.go.jp/ksj/gml/data/N02/N02-24/N02-24_GML.zip";
-            hash = "sha256-UE7v1EEc0P062aUPNdovXaB5SdUUTe12MN8Jcvjeqsc=";
-          };
-          python = pkgs.python3.withPackages (_: [ self.packages.${system}.default ]);
-        in pkgs.runCommand "mlit-n02-24.json" {} ''
-          ${python}/bin/python -m tripmap.mlit index ${source} "$out"
-        '';
         default = py.buildPythonPackage {
           pname = "tripmap";
           version = "0.1.0";

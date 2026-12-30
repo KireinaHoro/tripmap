@@ -47,7 +47,6 @@ alignment between them. A custom vector basemap remains a design option.
 - Record dataset, version, reference and attribution for public route shapes.
   Check permissions for modifications and redistribution separately for
   data, imagery, fonts and icons.
-- Japan's [MLIT N02 railway dataset](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html)
-  is one possible source. For the 2024 release, credit MLIT, link the
-  source and [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/),
-  and describe changes such as computing station centres.
+- Use the [offline rail graph](integration.md#japan-railway-provider)
+  to reconstruct tracks. Keep through rides continuous across operator
+  boundaries and retain a separate colour for each line.
