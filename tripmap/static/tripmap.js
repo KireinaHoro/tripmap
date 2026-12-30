@@ -13,7 +13,7 @@ if (panel) {
 
 // Keep the source timeline intact for Markdown selectors. A walk may span
 // several GPS recordings, with no evidence of a ride between them.
-function displayTimeline(days) {
+function displayTimeline(days, walkPlaces = {}) {
     const positions = [];
     let offset = 0;
     const display = days.map(day => {
@@ -22,6 +22,7 @@ function displayTimeline(days) {
             const leg = {...day.legs[i]};
             const start = i;
             if (leg.mode === 'walk') {
+                const places = new Map();
                 let label = leg.journey.split('-');
                 while (i + 1 < day.legs.length) {
                     let j = i + 1;
@@ -36,6 +37,12 @@ function displayTimeline(days) {
                     i = j;
                 }
                 if (leg.parts && label.includes('walk')) leg.label = label.join(' ');
+                for (const part of day.legs.slice(start, i+1)) {
+                    for (const [id, place] of Object.entries(walkPlaces[part.journey] || {})) {
+                        places.set(id, place);
+                    }
+                }
+                leg.places = [...places.values()];
             }
             for (let n = start; n <= i; n++) positions.push(offset + legs.length);
             legs.push(leg);
@@ -106,6 +113,22 @@ const symbols = {
     change: ['Change trains', 'M3 7H20L16 3 M21 17H4L8 21']
 };
 
+function walkTitle(leg) {
+    const words = (leg.label || leg.journey.replaceAll('-', ' ')).split(' ');
+    if (!words.includes('walk')) words.push('walk');
+    return words.map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+}
+
+// Sum the recorded stretches independently, never across GPS gaps.
+function walkDistance(parts) {
+    let metres = 0;
+    for (const points of parts) {
+        for (let i = 1; i < points.length; i++) metres += points[i-1].distanceTo(points[i]);
+    }
+    if (!metres) return '';
+    return metres < 1000 ? Math.round(metres) + ' m' : (metres / 1000).toFixed(1) + ' km';
+}
+
 function lineColor(id, line) {
     if (line.color) return line.color;
     let hash = 0;
@@ -113,8 +136,8 @@ function lineColor(id, line) {
     return 'hsl(' + hash % 360 + ', 64%, 39%)';
 }
 
-function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, signs = {}}) {
-    const {days, remap} = displayTimeline(sourceDays);
+function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, language, credit, signs = {}}) {
+    const {days, remap} = displayTimeline(sourceDays, walkPlaces);
     function element(parent, tag, text) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -247,6 +270,44 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
         overview.extend(path.getBounds());
         return path;
     });
+    const distances = legs.map((leg, i) => leg.mode === 'walk' && paths[i]
+        ? walkDistance(paths[i].getLatLngs()) : '');
+
+    function walkRow(row, leg, distance) {
+        row.className = 'trip-walk';
+        const heading = element(row, 'strong');
+        const icon = element(heading, 'span');
+        icon.setAttribute('aria-hidden', 'true');
+        icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' +
+            '<circle cx="14" cy="3.5" r="1.9" fill="currentColor" stroke="none"/>' +
+            '<path d="M5 12L7 8L12 7L16 11L20 12M12 7L10 13L15 16L17 22M10 13L8 18L4 21"/></svg>';
+        heading.append(walkTitle(leg));
+        if (distance) {
+            const length = element(row, 'span', '≈ ' + distance);
+            length.title = 'Length of mapped walking tracks, excluding gaps';
+        }
+        if (!leg.places.length) return;
+        const list = element(row, 'section');
+        list.lang = language;
+        function placeName(parent, place) {
+            const name = element(parent, 'span', place.name);
+            name.title = place.en || '';
+            if (place.confidence === 'inferred') element(name, 'small', ' (inferred)');
+        }
+        leg.places.slice(0, 2).forEach((place, n) => {
+            if (n) list.append(' · ');
+            placeName(list, place);
+        });
+        if (leg.places.length > 2) {
+            const more = element(list, 'details');
+            const toggle = element(more, 'summary', '+' + (leg.places.length - 2) + ' more');
+            more.ontoggle = () => {
+                toggle.textContent = more.open ? 'Show less' : '+' + (leg.places.length - 2) + ' more';
+            };
+            for (const place of leg.places.slice(2)) placeName(more, place);
+        }
+    }
+
     const markers = new Map();
     for (const [id, stop] of Object.entries(stops)) {
         if (!stop.point) continue;
@@ -464,6 +525,8 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
                 pictogram(endpoints, end);
                 row.title = via.map(stop => stop.en || stop.name).join(' → ');
                 if (leg.confidence !== 'confirmed') element(row, 'small', ' · ' + leg.confidence);
+            } else if (leg.mode === 'walk') {
+                walkRow(row, leg, distances[i]);
             } else row.textContent = leg.label || leg.journey.replaceAll('-', ' ');
         });
         for (const [id, marker] of markers) {

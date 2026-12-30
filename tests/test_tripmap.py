@@ -56,6 +56,29 @@ class TripTests(unittest.TestCase):
             for asset in ("tripmap.js", "tripmap.css", "leaflet/leaflet.js", "leaflet/LICENSE"):
                 self.assertTrue((path.parent / "assets" / asset).is_file())
 
+    def test_walk_places(self):
+        path = self.directory / "kansai-2026.trip.zip"
+        with ZipFile(path) as archive:
+            files = {name: archive.read(name) for name in FILES}
+        itinerary = json.loads(files["itinerary.json"])
+        day = itinerary["days"][0]
+        day["legs"].append(dict(id="walk-1", journey="garden", mode="walk",
+                                confidence="confirmed", next="end", shape=None))
+        files["itinerary.json"] = json.dumps(itinerary)
+        with ZipFile(path, "w") as archive:
+            for name, content in files.items():
+                archive.writestr(name, content)
+        visit = dict(id="garden-first", date=day["date"], during="garden",
+                     after=None, before=None, confidence="inferred")
+        place = dict(name="庭園", en="Garden", kind="park", visits=[visit], point=None, url=None)
+        (self.directory / "kansai-2026.pois.local.json").write_text(json.dumps({"park": place}))
+        with tempfile.TemporaryDirectory() as output:
+            markdown.markdown("Trip: kansai-2026\n\n[trip-map]",
+                              extensions=["meta", TripExtension(output, self.directory)])
+            data = json.loads((Path(output) / "trips/kansai-2026.json").read_text())
+            self.assertEqual(data["walkPlaces"]["garden"]["park"],
+                             dict(name="庭園", en="Garden", confidence="inferred"))
+
     def test_signs(self):
         signs = self.directory / "kansai-2026.signs.json"
         icons = {"operators": {"Nankai": "/marks/nankai.svg"},

@@ -63,3 +63,13 @@ assert.equal(browser.adjacentDay(groups, [3], 1), groups[2]);
 assert.equal(browser.adjacentDay(groups, [3, 6], -1), groups[0]);
 assert.equal(browser.adjacentDay(groups, [3, 6], 1), groups[3]);
 assert.equal(browser.adjacentDay(groups, [8], 1), undefined);
+
+const places = {'city-walk-west': {a: {name: 'Park'}},
+    'city-walk-east': {a: {name: 'Park'}, b: {name: 'Temple'}}};
+const merged = browser.displayTimeline(source, places).days[0].legs[0];
+assert.deepEqual([...merged.places].map(p => p.name), ['Park', 'Temple']);
+assert.equal(browser.walkTitle(merged), 'City Walk');
+assert.equal(browser.walkTitle({journey: 'kobe-evening'}), 'Kobe Evening Walk');
+const pt = x => ({x, distanceTo: b => Math.abs(x-b.x)});
+assert.equal(browser.walkDistance([[pt(0), pt(700)], [pt(9000), pt(9400)]]), '1.1 km');
+assert.equal(browser.walkDistance([]), '');

@@ -184,6 +184,19 @@ class TripProcessor(Treeprocessor):
             return
         trip, = self.md.Meta["trip"]
         data, index = load_trip(trip, self.directory)
+        if any((self.directory / f"{trip}.pois.{suffix}").is_file()
+               for suffix in ("zip", "local.json")):
+            from .pois import load_pois
+            places = load_pois(trip, self.directory, data["days"])
+            by_walk = {}
+            for key, place in places.items():
+                for visit in place["visits"]:
+                    if visit["during"]:
+                        by_walk.setdefault(visit["during"], {})[key] = {
+                            "name": place["name"], "en": place["en"],
+                            "confidence": visit["confidence"]}
+            if by_walk:
+                data["walkPlaces"] = by_walk
         if trip in self.credits:
             data["credit"] = self.credits[trip]
         signs = self.directory / f"{trip}.signs.json"

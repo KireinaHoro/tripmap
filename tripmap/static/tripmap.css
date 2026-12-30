@@ -145,3 +145,22 @@
     position: absolute; top: 0; left: 0; margin: 0; border: 2px solid white;
     box-sizing: content-box; box-shadow: 0 1px 3px #142b3866;
 }
+#trip-map .trip-walk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 3px 8px;
+    padding: 7px 9px;
+    border-left: 4px dashed #d21e35;
+    border-radius: 4px;
+    background: #fff3ef;
+    color: #482531;
+    overflow-wrap: anywhere;
+}
+#trip-map .trip-walk strong { display: flex; align-items: center; gap: 6px; font-size: 15px; }
+#trip-map .trip-walk svg { display: block; width: 22px; height: 22px; color: #b71731; }
+#trip-map .trip-walk > span { color: #8b2435; font-weight: 600; font-variant-numeric: tabular-nums; }
+#trip-map .trip-walk section { grid-column: 1 / -1; padding-left: 28px; line-height: 1.55; }
+#trip-map .trip-walk details { display: inline; margin: 0; }
+#trip-map .trip-walk summary { display: inline-block; color: #8b2435; padding: 0 5px; font-size: 13px; }
+#trip-map .trip-walk details > span { display: block; }

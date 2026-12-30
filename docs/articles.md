@@ -48,6 +48,13 @@ rides that retrace the same line show exit and re-entry even without a
 recorded walk. Opposing arrows mark a change of vehicle. Through services
 keep a plain station dot at the line boundary.
 
+Walking rows use the dashed route colour and show the approximate length
+of the mapped tracks. This excludes gaps and may differ from the recorded
+daily total. If the optional [POI companion](archive-v2.md#poi-companion-archive-v1)
+is present, visits linked by `during` to a walk appear below its title.
+Hover over a place for its English name. Expand the list to see more than
+two places. The list collects places without implying a visit order.
+
 Consecutive walking recordings on the same day appear as one walk when
 only gaps separate them. Selecting either recording highlights the entire
 walk. Each recorded path retains its own endpoints, so the map draws no

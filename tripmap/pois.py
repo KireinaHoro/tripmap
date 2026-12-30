@@ -66,8 +66,10 @@ def validate(places, days):
                       f"invalid departure for {vid}")
 
 
-def load_pois(trip, directory):
-    data, _ = load_trip(trip, directory)
+def load_pois(trip, directory, days=None):
+    if days is None:
+        data, _ = load_trip(trip, directory)
+        days = data["days"]
     companion = directory / f"{trip}.pois.zip"
     local = directory / f"{trip}.pois.local.json"
     check(companion.exists() or local.exists(), f"no POI input for {trip}")
@@ -92,7 +94,7 @@ def load_pois(trip, directory):
                 places.pop(key, None)
             else:
                 places[key] = value
-    validate(places, data["days"])
+    validate(places, days)
     return places
 
 
