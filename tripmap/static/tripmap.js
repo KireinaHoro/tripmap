@@ -11,7 +11,7 @@ if (panel) {
     });
 }
 
-function renderTrip({days, lines, stops, shapes, language}) {
+function renderTrip({days, lines, stops, shapes, language, credit}) {
     function element(parent, tag, text) {
         const node = document.createElement(tag);
         if (text) node.textContent = text;
@@ -33,10 +33,7 @@ function renderTrip({days, lines, stops, shapes, language}) {
         maxZoom: 19,
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
     }).addTo(map);
-    if (panel.dataset.url === '/trips/kansai-2026.json') {
-        map.attributionControl.addAttribution(
-            'Station centres derived from <a href="https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html">MLIT N02 (2024)</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>');
-    }
+    if (credit) map.attributionControl.addAttribution(credit);
     const legs = days.flatMap(day => day.legs);
     const options = new Map();
     function option(parent, label, ids) {

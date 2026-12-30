@@ -1,6 +1,6 @@
 # Trip map public archive v2
 
-Use this document as the export instructions for ChatGPT. Produce one
+Use this document with the [ChatGPT workflow](chatgpt.md). Produce one
 `<trip-id>.trip.zip` for a public blog repository. Treat every byte as public,
 including filenames and ZIP metadata. The Markdown extension loads this format at build time.
 
@@ -9,7 +9,7 @@ including filenames and ZIP metadata. The Markdown extension loads this format a
 Keep source recordings and the private reconstruction outside the checkout.
 Create a fresh ZIP from the allowlist below. Never copy the source ZIP and
 delete selected entries. Use neutral ZIP timestamps and no comments or extra
-metadata. Keep the reviewed result in `tripmap/data/`.
+metadata. Keep the reviewed result in `tripmap-data/`.
 
 Include local calendar dates, journey order, transport stops and lines,
 route shapes and recorded GPS paths by default. Preserve full coordinate
@@ -129,49 +129,3 @@ Before delivery, reopen the ZIP, check all rules above, resolve every
 reference, and compare journey order against the source. In chat, list the
 journey IDs by day, unresolved routes, privacy omissions and any uncertain
 dates. Keep the report outside the ZIP.
-
-## Article syntax
-
-Set `Trip: kansai-2026` to select `tripmap/data/kansai-2026.trip.zip`.
-Place each directive on a line of its own between blank lines.
-
-```markdown
-[trip-map]
-
-### Arrival
-
-[trip: arrival]
-
-### R-CCS visit
-
-[trip: namba-umeda, hankyu-kobe-outbound, portliner-outbound]
-
-[trip: 2026-12-12]
-
-[trip: overview]
-```
-
-Select a journey, leg, local date, or comma-separated union directly.
-A range such as `[trip: namba-umeda..portliner-outbound]` includes both
-endpoints and all intervening legs in timeline order. Use journey or leg
-IDs as endpoints. Unknown IDs and reversed ranges are build errors.
-A known selection without geometry should show its itinerary and leave
-the map at overview. No separate scene file is needed.
-
-The map loads Leaflet 1.9.4 from the theme and requests basemap tiles from
-OpenStreetMap in the reader's browser. The build runs offline. Use the map
-picker to inspect a day or journey independently of the prose. Scrolling
-across the next anchor resumes section tracking. A stop with a point can
-appear on its own even if the route shape is missing.
-
-Run `python -m unittest tripmap.test_tripmap` from the repository root to
-check archive loading and the draft's selections.
-
-### Station supplements
-
-An optional `data/<trip-id>.stops.json` maps existing stop IDs to longitude
-and latitude pairs. Only missing archive coordinates are filled. The Kansai
-supplement uses midpoints between station line endpoints from Japan's
-[MLIT National Land Numerical Information railway dataset, 2024](https://nlftp.mlit.go.jp/ksj/gml/datalist/KsjTmplt-N02-2024.html)
-(N02-24 Station), matched by name, operator and line. These points determine
-the viewport and markers, without implying any track alignment.

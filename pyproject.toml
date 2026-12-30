@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tripmap"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = ["Markdown>=3.4"]
+
+[tool.setuptools]
+packages = ["tripmap"]
+
+[tool.setuptools.package-data]
+tripmap = ["static/*", "static/leaflet/*", "static/leaflet/images/*"]

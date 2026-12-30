@@ -1,4 +1,5 @@
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,20 +7,28 @@ from zipfile import ZipFile
 
 import markdown
 
-from . import DATA, TripExtension, load_trip, selection
+from tripmap import FILES, TripExtension, load_trip, selection
 
 
 class TripTests(unittest.TestCase):
     def setUp(self):
-        self.data, self.index = load_trip("kansai-2026")
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.directory = Path(tmp.name)
+        spec = Path(__file__).parents[1] / "docs/archive-v2.md"
+        examples = re.findall(r"```json\n(.*?)```", spec.read_text(), re.S)
+        with ZipFile(self.directory / "kansai-2026.trip.zip", "w") as archive:
+            for name, example in zip(FILES, examples, strict=True):
+                archive.writestr(name, example)
+        self.data, self.index = load_trip("kansai-2026", self.directory)
 
     def test_selection(self):
         self.assertEqual(selection("overview", self.index), [])
-        self.assertEqual(selection("arrival, arrival-leg-1", self.index), [0, 1])
+        self.assertEqual(selection("arrival, kix-airport", self.index), [0, 1])
         self.assertEqual(selection("2026-12-10", self.index), [0, 1])
-        self.assertEqual(selection("namba-umeda..portliner-outbound", self.index),
-                         [2, 3, 4, 5, 6])
-        for expr in ("typo", "namba-umeda..arrival"):
+        self.assertEqual(selection("kix-airport..kix-main", self.index),
+                         [0, 1])
+        for expr in ("typo", "kix-main..kix-airport"):
             with self.assertRaises(ValueError):
                 selection(expr, self.index)
 
@@ -27,16 +36,18 @@ class TripTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as output:
             html = markdown.markdown(
                 "Trip: kansai-2026\n\n[trip-map]\n\n[trip: arrival]\n\n`[trip: typo]`",
-                extensions=["meta", TripExtension(output)])
+                extensions=["meta", TripExtension(output, self.directory)])
             self.assertIn('data-trip-legs="[0, 1]"', html)
             self.assertIn('<code>[trip: typo]</code>', html)
             path = Path(output) / "trips/kansai-2026.json"
             self.assertEqual(json.loads(path.read_text()), self.data)
+            for asset in ("tripmap.js", "tripmap.css", "leaflet/leaflet.js", "leaflet/LICENSE"):
+                self.assertTrue((path.parent / "assets" / asset).is_file())
 
     def test_broken_reference(self):
         name = "kansai-2026.trip.zip"
         with tempfile.TemporaryDirectory() as tmp:
-            with ZipFile(DATA / name) as source, ZipFile(Path(tmp) / name, "w") as dest:
+            with ZipFile(self.directory / name) as source, ZipFile(Path(tmp) / name, "w") as dest:
                 for key in source.namelist():
                     obj = json.loads(source.read(key))
                     if key == "itinerary.json":

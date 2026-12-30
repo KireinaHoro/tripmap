@@ -3,6 +3,7 @@
 import json
 import math
 import re
+import shutil
 from datetime import date
 from pathlib import Path
 from zipfile import ZipFile
@@ -10,7 +11,7 @@ from zipfile import ZipFile
 from markdown.extensions import Extension
 from markdown.treeprocessors import Treeprocessor
 
-DATA = Path(__file__).parent / "data"
+DATA = Path("tripmap-data")
 ID = re.compile(r"[a-z0-9][a-z0-9_-]*")
 FILES = ("manifest.json", "itinerary.json", "shapes.geojson")
 
@@ -152,15 +153,19 @@ def selection(expression, index):
 
 
 class TripProcessor(Treeprocessor):
-    def __init__(self, md, output):
+    def __init__(self, md, output, directory, credits):
+        self.directory = directory
+        self.credits = credits
         super().__init__(md)
         self.output = output
 
     def run(self, root):
-        if "trip" not in self.md.Meta:
+        if "trip" not in getattr(self.md, "Meta", {}):
             return
         trip, = self.md.Meta["trip"]
-        data, index = load_trip(trip)
+        data, index = load_trip(trip, self.directory)
+        if trip in self.credits:
+            data["credit"] = self.credits[trip]
         maps = 0
         for p in root.iter("p"):
             if len(p):
@@ -178,16 +183,23 @@ class TripProcessor(Treeprocessor):
                 p.set("data-trip-legs", json.dumps(ids))
                 p.text = None
         check(maps == 1, f"{trip} requires one [trip-map]")
-        self.output.mkdir(parents=True, exist_ok=True)
+        assets = Path(__file__).parent / "static"
+        for source in assets.rglob("*"):
+            if source.is_file():
+                target = self.output / "assets" / source.relative_to(assets)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
         (self.output / f"{trip}.json").write_text(
             json.dumps(data, ensure_ascii=False, allow_nan=False, separators=(",", ":")),
             encoding="utf-8")
 
 
 class TripExtension(Extension):
-    def __init__(self, output):
+    def __init__(self, output, directory=DATA, credits=None):
+        self.directory = Path(directory)
+        self.credits = credits or {}
         super().__init__()
         self.output = Path(output) / "trips"
 
     def extendMarkdown(self, md):
-        md.treeprocessors.register(TripProcessor(md, self.output), "tripmap", 15)
+        md.treeprocessors.register(TripProcessor(md, self.output, self.directory, self.credits), "tripmap", 15)
