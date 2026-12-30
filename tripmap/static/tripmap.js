@@ -203,20 +203,15 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
         badge.title = line.operator;
     }
 
-    // Lay out labels in screen pixels once the camera settles. Keep the
-    // entire itinerary available below even when labels would collide.
+    // Build and measure each label once per selection. Reposition the same
+    // nodes during flights so artwork stays loaded and fixed in screen pixels.
     const labels = element(canvas, 'div');
     labels.className = 'trip-labels';
-    function drawLabels() {
+    const entries = [];
+    function prepareLabels() {
         labels.replaceChildren();
-        const placed = [];
-        for (const marker of markers.values()) {
-            if (!map.hasLayer(marker)) continue;
-            const {x, y} = map.latLngToContainerPoint(marker.getLatLng());
-            placed.push({left: x-7, right: x+7, top: y-7, bottom: y+7});
-        }
-        const size = map.getSize();
-        function place(ids, name, station, points) {
+        entries.length = 0;
+        function addLabel(ids, name, station, points) {
             const node = element(labels, 'div');
             node.lang = language;
             node.className = station ? 'trip-stop' : 'trip-line';
@@ -225,7 +220,43 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
                 sign(node, id, station);
             }
             node.append(name);
-            const w = node.offsetWidth, h = node.offsetHeight;
+            entries.push({node, points});
+        }
+        const stopsToLabel = new Map();
+        for (const i of selectedIds) {
+            const leg = legs[i];
+            if (!leg.line) continue;
+            if (paths[i]) {
+                const points = paths[i].getLatLngs()[0];
+                const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
+                addLabel([leg.line], lines[leg.line].name, false, candidates);
+            }
+            for (const stop of leg.via) {
+                if (!stopsToLabel.has(stop)) stopsToLabel.set(stop, new Map());
+                stopsToLabel.get(stop).set(lines[leg.line].operator, leg.line);
+            }
+        }
+        // Prioritise shared interchanges over intermediate stops.
+        for (const [id, companies] of [...stopsToLabel].sort((a, b) => b[1].size - a[1].size)) {
+            const marker = markers.get(id);
+            if (marker) addLabel(companies.values(), stops[id].name, true, [marker.getLatLng()]);
+        }
+        for (const entry of entries) {
+            entry.w = entry.node.offsetWidth;
+            entry.h = entry.node.offsetHeight;
+        }
+    }
+
+    function drawLabels() {
+        if (!entries.length) return;
+        const placed = [];
+        for (const marker of markers.values()) {
+            if (!map.hasLayer(marker)) continue;
+            const {x, y} = map.latLngToContainerPoint(marker.getLatLng());
+            placed.push({left: x-7, right: x+7, top: y-7, bottom: y+7});
+        }
+        const size = map.getSize();
+        function place({node, points, w, h}) {
             for (const point of points) {
                 const {x, y} = map.latLngToContainerPoint(point);
                 if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
@@ -240,36 +271,17 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
                     if (top < 3 || top + h > size.y - 32 || (left < 46 && top < 83)) continue;
                     if (placed.some(r => left < r.right && left + w > r.left &&
                         top < r.bottom && top + h > r.top)) continue;
-                    node.style.left = left + 'px';
-                    node.style.top = top + 'px';
+                    node.style.visibility = 'visible';
+                    node.style.transform = 'translate(' + left + 'px,' + top + 'px)';
                     placed.push({left: left-3, right: left+w+3, top: top-2, bottom: top+h+2});
                     return;
                 }
             }
-            node.remove();
+            node.style.visibility = 'hidden';
         }
-        const stopsToLabel = new Map();
-        for (const i of selectedIds) {
-            const leg = legs[i];
-            if (!leg.line) continue;
-            if (paths[i]) {
-                const points = paths[i].getLatLngs()[0];
-                const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
-                place([leg.line], lines[leg.line].name, false, candidates);
-            }
-            for (const stop of leg.via) {
-                if (!stopsToLabel.has(stop)) stopsToLabel.set(stop, new Map());
-                stopsToLabel.get(stop).set(lines[leg.line].operator, leg.line);
-            }
-        }
-        // Prioritise shared interchanges over intermediate stops.
-        for (const [id, companies] of [...stopsToLabel].sort((a, b) => b[1].size - a[1].size)) {
-            const marker = markers.get(id);
-            if (marker) place(companies.values(), stops[id].name, true, [marker.getLatLng()]);
-        }
+        entries.forEach(place);
     }
-    map.on('movestart', () => labels.replaceChildren());
-    map.on('moveend', drawLabels);
+    map.on('move moveend', drawLabels);
 
     const segments = legs.map((_, i) => i).filter(i => legs[i].mode !== 'gap');
     let selectedIds = [];
@@ -339,6 +351,8 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
         } else if (missing) element(info, 'small', ids.every(i => !paths[i])
             ? 'Station locations only · track geometry unavailable.'
             : 'Some routes are not mapped yet.');
+        prepareLabels();
+        if (map.getZoom() != null) drawLabels();
         const target = bounds.isValid() ? bounds : overview;
         const fit = {padding: [28, stations.size ? 52 : 26], maxZoom: 17};
         if (!target.isValid()) {
