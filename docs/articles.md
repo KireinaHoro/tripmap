@@ -52,3 +52,7 @@ Line badges show a route code or the operator abbreviation. Station labels
 show the operator, including both companies at a shared interchange. The map
 places labels after movement and omits collisions in tight views. The list
 below the map retains each selected line and its endpoints.
+
+With [local artwork](integration.md#local-operator-and-line-artwork), dark
+route labels use the line symbol or the operator logo. Station names use
+a white halo and the operator logo. Text badges remain the fallback.

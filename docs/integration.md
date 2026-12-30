@@ -125,3 +125,23 @@ quarter of the viewport, the renderer adds `.trip-docked` and reserves the
 inline height. Float the docked panel into the gutter with a negative
 right margin and sticky positioning. The renderer refits the selection
 when the canvas changes size. Leave the variable unset on narrow screens.
+
+## Local operator and line artwork
+
+Place an optional `<trip-id>.signs.json` next to the ZIP. The site serves the
+artwork and credits, so regenerating the archive preserves the site's choices.
+Keys under `operators` match the exact operator strings in the archive.
+Keys under `lines` are stable line IDs.
+
+```json
+{
+  "operators": {"Nankai": "/theme/marks/nankai.svg"},
+  "lines": {"nankai-main": "/theme/marks/main.png"},
+  "credits": "/theme/marks/credits.html"
+}
+```
+
+Each field is optional. Use site-root paths with letters, digits, hyphens
+or underscores in directory and file names. Supported image extensions
+are svg, png and webp. The HTML credits link appears on the map. Confirm
+reuse terms and record the authors, sources and licences there.

@@ -48,8 +48,43 @@
     border-radius: 4px;
     padding: 1px 5px 1px 2px;
     color: #142b38;
-    background: #fffffff2;
-    box-shadow: 0 1px 4px #13293538;
+}
+#trip-map .trip-labels .trip-stop {
+    font-weight: 700;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 3px white;
+    text-shadow: 0 0 3px white, 0 0 5px white;
+}
+#trip-map .trip-labels .trip-line {
+    color: white;
+    background: #182d3f;
+    border-radius: 14px;
+    padding: 2px 9px 2px 1px;
+    border-left: 5px solid var(--line);
+    box-shadow: 0 1px 4px #13293555;
+}
+#trip-map .trip-logo {
+    display: inline-block;
+    vertical-align: middle;
+    background: white;
+    border-radius: 4px;
+    margin: 0 4px 0 2px;
+    padding: 1px 2px;
+}
+#trip-map .trip-line .trip-logo { border-radius: 10px; }
+#trip-map .trip-logo img {
+    display: block;
+    width: 20px;
+    height: 18px;
+    margin: 0;
+    object-fit: contain;
+}
+#trip-map .trip-info strong .trip-logo {
+    border-left: 4px solid var(--line);
+}
+#trip-map .trip-stop .trip-company {
+    -webkit-text-stroke: 0;
+    text-shadow: none;
 }
 #trip-map .trip-code, #trip-map .trip-company {
     display: inline-block;

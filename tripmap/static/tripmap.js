@@ -64,7 +64,7 @@ function lineColor(id, line) {
     return 'hsl(' + hash % 360 + ', 64%, 39%)';
 }
 
-function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) {
+function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, signs = {}}) {
     const {days, remap} = displayTimeline(sourceDays);
     function element(parent, tag, text) {
         const node = document.createElement(tag);
@@ -111,6 +111,12 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     const siteCredit = document.createElement('template');
     siteCredit.innerHTML = credit || '';
     if (credit) map.attributionControl.addAttribution(credit);
+    if (signs.credits) {
+        const link = document.createElement('a');
+        link.href = signs.credits;
+        link.textContent = 'Symbols';
+        map.attributionControl.addAttribution(link.outerHTML);
+    }
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
     const expand = ids => [...new Set(ids.flatMap(i => rides[i]))];
@@ -178,8 +184,20 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     function sign(parent, id, station) {
         const line = lines[id];
         const company = line.operatorCode || line.operator;
-        const badge = element(parent, 'span', station ? company : line.code || company);
-        badge.className = station || !line.code ? 'trip-company' : 'trip-code';
+        const routeIcon = !station && signs.lines?.[id];
+        const logo = routeIcon || signs.operators?.[line.operator];
+        const badge = element(parent, 'span');
+        const fallback = () => {
+            badge.textContent = station ? company : line.code || company;
+            badge.className = station || !line.code ? 'trip-company' : 'trip-code';
+        };
+        if (logo) {
+            badge.className = 'trip-logo';
+            const img = element(badge, 'img');
+            img.alt = routeIcon ? line.code || line.name : line.operator;
+            img.onerror = fallback;
+            img.src = logo;
+        } else fallback();
         if (line.mode === 'metro') badge.classList.add('trip-metro');
         badge.style.setProperty('--line', colors[id]);
         badge.title = line.operator;
@@ -192,12 +210,20 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     function drawLabels() {
         labels.replaceChildren();
         const placed = [];
+        for (const marker of markers.values()) {
+            if (!map.hasLayer(marker)) continue;
+            const {x, y} = map.latLngToContainerPoint(marker.getLatLng());
+            placed.push({left: x-7, right: x+7, top: y-7, bottom: y+7});
+        }
         const size = map.getSize();
         function place(ids, name, station, points) {
             const node = element(labels, 'div');
             node.lang = language;
             node.className = station ? 'trip-stop' : 'trip-line';
-            for (const id of ids) sign(node, id, station);
+            for (const id of ids) {
+                if (!station) node.style.setProperty('--line', colors[id]);
+                sign(node, id, station);
+            }
             node.append(name);
             const w = node.offsetWidth, h = node.offsetHeight;
             for (const point of points) {

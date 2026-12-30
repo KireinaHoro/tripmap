@@ -177,6 +177,18 @@ class TripProcessor(Treeprocessor):
         data, index = load_trip(trip, self.directory)
         if trip in self.credits:
             data["credit"] = self.credits[trip]
+        signs = self.directory / f"{trip}.signs.json"
+        if signs.is_file():
+            artwork = json.loads(signs.read_bytes(), object_pairs_hook=unique)
+            fields(artwork, "", "operators lines credits")
+            if "credits" in artwork:
+                check(re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.]html", artwork["credits"]),
+                      "invalid sign credits URL")
+            for entries in (artwork.get("operators", {}), artwork.get("lines", {})):
+                for url in entries.values():
+                    check(re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.](?:png|svg|webp)", url),
+                          f"invalid local sign URL {url}")
+            data["signs"] = artwork
         maps = 0
         for p in root.iter("p"):
             if len(p):

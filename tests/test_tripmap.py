@@ -56,6 +56,22 @@ class TripTests(unittest.TestCase):
             for asset in ("tripmap.js", "tripmap.css", "leaflet/leaflet.js", "leaflet/LICENSE"):
                 self.assertTrue((path.parent / "assets" / asset).is_file())
 
+    def test_signs(self):
+        signs = self.directory / "kansai-2026.signs.json"
+        icons = {"operators": {"Nankai": "/marks/nankai.svg"},
+                 "lines": {"nankai-main": "/marks/main.png"}}
+        signs.write_text(json.dumps(icons))
+        with tempfile.TemporaryDirectory() as output:
+            def render():
+                markdown.markdown("Trip: kansai-2026\n\n[trip-map]",
+                                  extensions=["meta", TripExtension(output, self.directory)])
+            render()
+            data = json.loads((Path(output) / "trips/kansai-2026.json").read_text())
+            self.assertEqual(data["signs"], icons)
+            signs.write_text('{"lines":{"nankai-main":"//external/mark.png"}}')
+            with self.assertRaisesRegex(ValueError, "invalid local sign"):
+                render()
+
     def test_broken_reference(self):
         name = "kansai-2026.trip.zip"
         with tempfile.TemporaryDirectory() as tmp:
