@@ -28,11 +28,15 @@ the map at overview. No separate scene file is needed.
 
 The map loads Leaflet 1.9.4 from the extension and requests basemap tiles from
 OpenStreetMap in the reader's browser. The build runs offline. Use the map
-picker to inspect a day or journey independently of the prose. Scrolling
+controls to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
-The picker and its dots select whole days. Use « and » to change days.
+Click a numbered dot to select a day or use « and » to change days.
+The number is the day of the month. Hover for the full date. A half-filled
+dot marks a partial selection. Ctrl-click (Command-click on Mac) combines
+days. All restores the trip overview.
+
 The itinerary sits to the right of a wide map and below a narrow one.
 Click a date heading to select its day or a row to focus on one ride or
 walk. The other rows stay in the list and dim. A through service occupies
@@ -43,8 +47,8 @@ segments, ↓ selects its first segment and ↑ its last. Otherwise the
 arrows move beyond the selected rides or walks. Stepping back past the
 start restores the overview. Gaps are skipped.
 
-Checkboxes and Ctrl-click (Command-click on Mac) combine selections.
-Whole trip clears the selection. Scrolling across an article anchor
+Checkboxes and Ctrl-click (Command-click on Mac) combine segments.
+Scrolling across an article anchor
 highlights its rows and brings them into view.
 
 Doorway arrows indicate entry or exit. A two-way doorway marks an exit
