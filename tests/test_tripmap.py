@@ -16,7 +16,7 @@ class TripTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.directory = Path(tmp.name)
         spec = Path(__file__).parents[1] / "docs/archive-v2.md"
-        examples = re.findall(r"```json\n(.*?)```", spec.read_text(), re.S)
+        examples = re.findall(r"```json\n(.*?)```", spec.read_text().split("## POI companion")[0], re.S)
         with ZipFile(self.directory / "kansai-2026.trip.zip", "w") as archive:
             for name, example in zip(FILES, examples, strict=True):
                 archive.writestr(name, example)

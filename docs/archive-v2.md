@@ -4,6 +4,8 @@ Use this document with the [ChatGPT workflow](chatgpt.md). Produce one
 `<trip-id>.trip.zip` for a public blog repository. Treat every byte as public,
 including filenames and ZIP metadata. The Markdown extension loads this format at build time.
 
+For a separate places export, follow [POI companion archive v1](#poi-companion-archive-v1) below. The three-file rule applies only to the trip ZIP.
+
 ## Publication boundary
 
 Keep source recordings and the private reconstruction outside the checkout.
@@ -21,7 +23,7 @@ Omit personal identifiers, device and activity IDs, raw GPX, point times,
 elevation, health data, tickets, payment records, private URLs, free-form
 notes and raw evidence. Use public IDs unrelated to account or recording IDs.
 
-## Files and types
+## Trip ZIP files and types
 
 Use exactly three UTF-8 JSON files at the ZIP root. Reject duplicate keys,
 unknown fields, duplicate members and non-finite numbers. All fields shown
@@ -154,3 +156,94 @@ Before delivery, reopen the ZIP, check all rules above, resolve every
 reference, and compare journey order against the source. In chat, list the
 journey IDs by day, unresolved routes, privacy omissions and any uncertain
 dates. Keep the report outside the ZIP.
+
+## POI companion archive v1
+
+Generate `<trip-id>.pois.zip` separately from the itinerary. For Kansai use
+`kansai-2026.pois.zip`. Read the latest `<trip-id>.trip.zip` for its manifest,
+journey IDs and local dates. Leave it unchanged. Apply the publication
+boundary above to both archives.
+
+The entire companion ZIP is one UTF-8 JSON file named `pois.json` at the
+root. No directory, manifest, photos or other files. Use stored or deflated
+ZIP compression. Reject duplicate JSON keys, unknown fields and non-finite
+numbers. This example uses real journey IDs and leaves the building point
+unresolved. Supply verified coordinates where available.
+
+```json
+{
+  "format": "tripmap-pois",
+  "version": 1,
+  "trip": "kansai-2026",
+  "places": {
+    "r-ccs": {
+      "name": "理化学研究所 計算科学研究センター",
+      "en": "RIKEN Center for Computational Science",
+      "kind": "research",
+      "point": null,
+      "url": "https://www.r-ccs.riken.jp/access/",
+      "visits": [
+        {
+          "id": "r-ccs-first",
+          "date": "2026-12-11",
+          "after": "portliner-outbound",
+          "during": null,
+          "before": "portliner-return",
+          "confidence": "confirmed"
+        },
+        {
+          "id": "r-ccs-second",
+          "date": "2026-12-16",
+          "after": "portliner-revisit-outbound",
+          "during": null,
+          "before": "portliner-trade-center",
+          "confidence": "confirmed"
+        }
+      ]
+    }
+  }
+}
+```
+
+All keys shown are required. Use JSON null for an unavailable nullable value.
+
+- `trip` equals the main manifest ID. Inherit its language and timezone.
+  Place keys and visit IDs follow the trip ID syntax and are unique across
+  both sets. Keep them stable across revisions so article references survive.
+  Reserve `overview` and date-shaped IDs. Use a single place per physical
+  location, even on repeat visits. Distinguish branches of a chain.
+- `name` is a nonempty local name. `en` is an English label or null.
+  `kind` is one of `lodging`, `restaurant`, `cafe`, `research`, `park`,
+  `temple`, `shrine`, `castle`, `museum`, `onsen`, `shop`, `viewpoint`,
+  `landmark` or `other`. Use the primary purpose of the visit.
+- `point` is a verified WGS84 [longitude, latitude] at the actual venue
+  or entrance, or null. Never substitute a station or guess a building.
+  Use coordinates cleared for publication. `url` is a public HTTPS venue
+  or source link, or null. Exclude booking links, tracking and credentials.
+- `visits` is a nonempty array in chronological order. `date` is the local
+  date the visit began, present in the itinerary. For an overnight stay,
+  use the arrival date and the departure journey on the later day.
+- Use **journey IDs** from the main itinerary. For a stop within a walk,
+  set `during` to that journey and both other fields to null. For a visit
+  between rides set `after` to the arriving journey and `before` to the
+  departing journey. Either may be null. When present, `after` and `during`
+  must be on the visit date. `before` must be on or after that date and
+  strictly later in itinerary order than `after`. If only the day is known,
+  set all three to null. Never create a transfer, journey or GPS track to
+  fill missing evidence.
+- `confidence` is `confirmed` for explicit evidence of a visit or `inferred`
+  for a well-supported deduction. A nearby GPS point alone cannot identify
+  a restaurant or hotel. Report ambiguous alternatives in chat and omit
+  them from the public file.
+
+### Local additions and corrections
+
+Validate the companion with the command below before applying local edits.
+Keep the original export in `tripmap-data/`. An optional sibling
+`<trip-id>.pois.local.json` contains a JSON object keyed by place ID.
+Each value is a complete place record in the same format, replacing or
+adding that place including its visits. A null value hides that place.
+Local values take precedence. The validator checks the merged places.
+Review overrides when regenerating the ZIP.
+Both inputs are public. Validate with
+`python -m tripmap.pois tripmap-data/kansai-2026.trip.zip`.

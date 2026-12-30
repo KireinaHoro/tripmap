@@ -43,3 +43,23 @@ journey or leg ID. Existing article anchors depend on those IDs.
    For Japanese railways, review [MLIT matches and overrides](integration.md#japan-railway-provider).
 4. Commit the reviewed data in the site repository. Keep tickets, private
    reconstruction notes and source GPX files out of both repositories.
+
+## Separate POI export prompt
+
+Attach the current trip ZIP and the [full specification](archive-v2.md#poi-companion-archive-v1)
+in the conversation that has the trip context. Include any previous POI ZIP
+to preserve IDs. Copy the following prompt.
+
+> Generate only the downloadable POI companion archive v1 specified in
+> archive-v2.md. Use the attached trip ZIP as the unchanged authority for
+> dates and journey IDs. Review our conversation, itinerary, photos, GPS
+> tracks and other supplied evidence for actual visits, including hotels,
+> restaurants, cafés, research labs, parks, temples, shrines and attractions.
+> Group repeat visits under one place with separate stable visit IDs.
+> Distinguish visits between trains from transfers. Include verified local
+> names and English labels, public coordinates and official links where
+> available. Mark deductions inferred. Do not infer a business from proximity
+> alone. Keep private evidence out of the ZIP. Reopen the file, validate
+> every reference and check the exact filename and contents. In chat, list
+> place and visit IDs by date, explain inferences and flag missing locations
+> or unresolved alternatives for my review. Do not regenerate the trip ZIP.
