@@ -73,3 +73,12 @@ assert.equal(browser.walkTitle({journey: 'kobe-evening'}), 'Kobe Evening Walk');
 const pt = x => ({x, distanceTo: b => Math.abs(x-b.x)});
 assert.equal(browser.walkDistance([[pt(0), pt(700)], [pt(9000), pt(9400)]]), '1.1 km');
 assert.equal(browser.walkDistance([]), '');
+
+const segments = groups.flat();
+const day = {ids: [2,3,4], groups: [[2,3], [4]]};
+assert.equal(browser.segmentTarget(segments, day, day.ids, 1), 2);
+assert.equal(browser.segmentTarget(segments, day, day.ids, -1), 4);
+assert.equal(browser.segmentTarget(segments, day, [2,3], 1), 4);
+assert.equal(browser.segmentTarget(segments, day, [4], 1), 6);
+assert.equal(browser.segmentTarget(segments, day, [2,3], -1), 0);
+assert.equal(browser.segmentTarget(segments, {ids:[0], groups:[[0]]}, [0], 1), 2);

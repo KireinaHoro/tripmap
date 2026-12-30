@@ -32,15 +32,20 @@ picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
-Click a date divider to select its whole day or a name to select one journey.
-Checkboxes combine rides, walks or days. Whole trip clears the selection.
-Article sections follow scrolling and stay out of the picker.
+The date picker selects a whole day. The segment picker lists that day's
+walks and rides. From the overview it shows the first day. If the selection
+spans several days it shows the last selected day. Article sections follow
+scrolling and stay out of both menus.
 
-The inner arrows (← →) step through rides and walks. The outer arrows
-(« ») select whole days. Both pairs move beyond the current selection.
-From the overview, → selects the first ride or walk and » selects the first
-day. Stepping back past the start restores the overview. Unobserved gaps
-are skipped. A leg without geometry remains selectable.
+Each dot selects a day or a segment. Hover for its name. Hollow
+dots mark unselected items ahead, muted dots mark earlier items and
+outlined filled dots show the selection. Use checkboxes or Ctrl-click
+(Command-click on Mac) to combine items. Whole trip clears the selection.
+
+Use « and » to move by day. From a whole day with multiple segments,
+→ selects its first segment and ← its last. Otherwise ← and → move
+beyond the selected rides or walks. Stepping back past the start restores
+the overview. Gaps are skipped. Through services occupy one dot each.
 
 The bottom panel lists the service once above its lines. Green and rust
 door symbols mark entry from a walk and exit to a walk. Independent return

@@ -98,6 +98,16 @@ function adjacentDay(days, selected, direction) {
     return days.findLast(ids => ids.at(-1) < selected[0]);
 }
 
+function segmentTarget(segments, day, selected, direction) {
+    // From a whole day, enter the day's sequence at the appropriate end.
+    if (day && day.groups.length > 1 && selected.length === day.ids.length &&
+        selected[0] === day.ids[0] && selected.at(-1) === day.ids.at(-1)) {
+        return direction > 0 ? day.ids[0] : day.ids.at(-1);
+    }
+    return direction > 0 ? segments.find(i => i > (selected.at(-1) ?? -1))
+                         : segments.findLast(i => i < selected[0]);
+}
+
 function toggleSegments(selected, ids, checked) {
     const result = new Set(selected);
     for (const id of ids) {
@@ -148,35 +158,44 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     const details = element(panel, 'details');
     details.open = true;
     element(details, 'summary', 'Trip map');
-    const toolbar = element(details, 'div');
-    toolbar.className = 'trip-toolbar';
-    function button(symbol, label) {
-        const node = element(toolbar, 'button', symbol);
+    const navigation = element(details, 'div');
+    navigation.className = 'trip-navigation';
+    function control(parent, symbol, label) {
+        const node = element(parent, 'button', symbol);
         node.type = 'button';
         node.title = label;
         node.setAttribute('aria-label', label);
         return node;
     }
-    const prevDay = button('«', 'Previous day');
-    const prev = button('←', 'Previous segment');
-    const picker = element(toolbar, 'details');
-    picker.className = 'trip-picker';
-    const summary = element(picker, 'summary');
-    const menu = element(picker, 'div');
-    menu.className = 'trip-menu';
-    const next = button('→', 'Next segment');
-    const nextDay = button('»', 'Next day');
-    function closePicker() {
-        picker.open = false;
-        summary.focus({preventScroll: true});
+    function selector(unit, back, forward) {
+        const toolbar = element(navigation, 'div');
+        toolbar.className = 'trip-toolbar trip-' + unit + '-nav';
+        const prev = control(toolbar, back, 'Previous ' + unit);
+        const picker = element(toolbar, 'details');
+        picker.className = 'trip-picker';
+        const summary = element(picker, 'summary');
+        const menu = element(picker, 'div');
+        menu.className = 'trip-menu';
+        const next = control(toolbar, forward, 'Next ' + unit);
+        const dots = element(toolbar, 'div');
+        dots.className = 'trip-dots';
+        dots.setAttribute('role', 'group');
+        dots.setAttribute('aria-label', unit === 'day' ? 'Trip days' : 'Segments in day');
+        function close() {
+            picker.open = false;
+            summary.focus({preventScroll: true});
+        }
+        picker.onkeydown = event => { if (event.key === 'Escape') close(); };
+        document.addEventListener('pointerdown', event => {
+            if (!picker.contains(event.target)) picker.open = false;
+        });
+        picker.onfocusout = event => {
+            if (event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
+        };
+        return {toolbar, unit, prev, next, menu, dots, summary, close, options: []};
     }
-    picker.onkeydown = event => { if (event.key === 'Escape') closePicker(); };
-    document.addEventListener('pointerdown', event => {
-        if (!picker.contains(event.target)) picker.open = false;
-    });
-    picker.onfocusout = event => {
-        if (event.relatedTarget && !picker.contains(event.relatedTarget)) picker.open = false;
-    };
+    const dates = selector('day', '«', '»');
+    const parts = selector('segment', '←', '→');
     const canvas = element(details, 'div');
     canvas.className = 'trip-canvas';
     const info = element(details, 'div');
@@ -211,41 +230,74 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     const expand = ids => [...new Set(ids.flatMap(i => rides[i]))]
         .filter(i => legs[i].mode !== 'gap').sort((a,b) => a-b);
     const colors = Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, lineColor(id, line)]));
-    const options = [];
-    const dayGroups = [];
-    function option(parent, label, ids, divider = false) {
-        ids = expand(ids);
-        const item = element(parent, 'div');
-        item.className = divider ? 'trip-choice trip-day' : 'trip-choice';
+    const pages = [];
+    let offset = 0;
+    for (const day of days) {
+        const ids = expand(day.legs.map((_, i) => offset + i));
+        offset += day.legs.length;
+        if (!ids.length) continue;
+        const groups = ids.filter(i => rides[i][0] === i).map(i => rides[i]);
+        pages.push({label: day.date, ids, groups});
+    }
+    const dayGroups = pages.map(day => day.ids);
+    function rideName(ids) {
+        const first = legs[ids[0]], last = legs[ids.at(-1)];
+        if (first.mode === 'walk') return walkTitle(first);
+        if (!first.line) return first.label || first.journey.replaceAll('-', ' ');
+        return stops[first.via[0]].name + ' → ' + stops[last.via.at(-1)].name;
+    }
+
+    function option(nav, label, ids, progress = false) {
+        const item = element(nav.menu, 'div');
+        item.className = 'trip-choice';
         const check = ids.length ? element(item, 'input') : null;
         if (check) {
             check.type = 'checkbox';
             check.setAttribute('aria-label', 'Include ' + label);
             check.onchange = () => show(toggleSegments(selectedIds, ids, check.checked));
         }
-        const select = element(item, 'button', label);
-        select.type = 'button';
-        select.onclick = () => { closePicker(); show(ids); };
-        options.push({ids, label, check});
+        const select = control(item, label, label);
+        select.onclick = () => { nav.close(); show(ids); };
+        const dot = progress ? control(nav.dots, '', label) : null;
+        if (dot) {
+            dot.onclick = event => show(event.ctrlKey || event.metaKey
+                ? toggleSegments(selectedIds, ids, !check.checked) : ids);
+        }
+        nav.options.push({ids, label, check, dot});
     }
-    option(menu, 'Whole trip', []);
-    for (const day of days) {
-        const group = element(menu, 'div');
-        const ids = expand(day.legs.map(leg => legs.indexOf(leg)));
-        if (!ids.length) continue;
-        dayGroups.push(ids);
-        option(group, day.date, ids, true);
-        for (const journey of new Set(day.legs.filter(x => x.mode !== 'gap').map(x => x.journey))) {
-            const parts = ids.filter(i => legs[i].journey === journey);
-            option(group, legs[parts[0]].label || journey.replaceAll('-', ' '), parts);
-            if (rides[parts[0]].length < parts.length) {
-                for (const i of parts) {
-                    if (rides[i][0] !== i) continue;
-                    const names = rides[i].map(k => lines[legs[k].line]?.name || legs[k].id);
-                    option(group, '↳ ' + names.join(' → '), rides[i]);
-                }
+    option(dates, 'Whole trip', []);
+    for (const day of pages) option(dates, day.label, day.ids, true);
+    let currentDay;
+    function displayDay(day) {
+        if (day === currentDay) return;
+        currentDay = day;
+        parts.menu.replaceChildren();
+        parts.dots.replaceChildren();
+        parts.options = [];
+        if (day.groups.length > 1) option(parts, 'All segments', day.ids);
+        for (const [n, group] of day.groups.entries()) {
+            const journey = legs[group[0]].journey;
+            const siblings = day.groups.filter(g => legs[g[0]].journey === journey);
+            if (siblings.length > 1 && siblings.length < day.groups.length && siblings[0] === group) {
+                option(parts, '↳ ' + rideName(siblings.flat()) + ' (with transfers)', siblings.flat());
+            }
+            option(parts, (n+1) + ' · ' + rideName(group), group, true);
+        }
+    }
+    function updateOptions(nav, active, caption) {
+        for (const {ids, check, dot} of nav.options) {
+            if (!check) continue;
+            const count = ids.filter(i => active.has(i)).length;
+            check.checked = count === ids.length;
+            check.indeterminate = count > 0 && !check.checked;
+            if (dot) {
+                dot.setAttribute('aria-pressed', String(count > 0));
+                dot.classList.toggle('trip-past', ids.at(-1) < selectedIds[0]);
             }
         }
+        nav.summary.textContent = caption;
+        nav.summary.setAttribute('aria-label', 'Select ' + nav.unit + ': ' + caption);
+        nav.summary.title = caption;
     }
     const anchors = [...document.querySelectorAll('[data-trip-legs]')];
     for (const anchor of anchors) {
@@ -445,37 +497,40 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     }
     map.on('move moveend', drawLabels);
 
-    const segments = legs.map((_, i) => i).filter(i => legs[i].mode !== 'gap');
+    const segments = dayGroups.flat();
     let selectedIds = [];
     function step(direction) {
-        const edge = direction > 0 ? selectedIds.at(-1) ?? -1 : selectedIds[0] ?? 0;
-        const target = direction > 0 ? segments.find(i => i > edge)
-                                     : segments.findLast(i => i < edge);
+        const target = segmentTarget(segments, currentDay, selectedIds, direction);
         show(target === undefined ? [] : [target]);
     }
-    prev.onclick = () => step(-1);
-    next.onclick = () => step(1);
-    prevDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
-    nextDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
+    parts.prev.onclick = () => step(-1);
+    parts.next.onclick = () => step(1);
+    dates.prev.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
+    dates.next.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
 
     function show(ids, animate = true) {
         ids = expand(ids);
         selectedIds = ids;
-        prev.disabled = !ids.length;
-        next.disabled = ids.at(-1) === segments.at(-1);
-        prevDay.disabled = !ids.length;
-        nextDay.disabled = !adjacentDay(dayGroups, ids, 1);
+        parts.prev.disabled = !ids.length;
+        dates.prev.disabled = !ids.length;
+        dates.next.disabled = !adjacentDay(dayGroups, ids, 1);
         const active = new Set(ids);
-        let selectedLabel = ids.length ? null : 'Whole trip';
-        for (const {ids: group, check, label} of options) {
-            if (!check) continue;
-            const count = group.filter(i => active.has(i)).length;
-            check.checked = count === group.length;
-            if (check.checked && count === ids.length) selectedLabel ??= label;
-            check.indeterminate = count > 0 && !check.checked;
+        const selectedDays = pages.filter(day => day.ids.some(i => active.has(i)));
+        const day = selectedDays.at(-1) || pages[0];
+        const multi = selectedDays.length > 1;
+        updateOptions(dates, active, multi ? selectedDays.length + ' days · ' + day.label
+            : selectedDays.length ? day.label : 'Whole trip');
+        parts.toolbar.hidden = !day;
+        if (day) {
+            displayDay(day);
+            parts.next.disabled = segmentTarget(segments, day, ids, 1) === undefined;
+            const groups = day.groups.filter(g => active.has(g[0]));
+            const caption = !groups.length ? day.label + ' · Segments'
+                : groups.length > 1 && groups.length === day.groups.length ? 'All ' + groups.length + ' segments'
+                : groups.length === 1 ? (day.groups.indexOf(groups[0])+1) + ' · ' + rideName(groups[0])
+                : groups.length + ' of ' + day.groups.length + ' segments';
+            updateOptions(parts, active, caption);
         }
-        const count = new Set(ids.map(i => rides[i])).size;
-        summary.textContent = selectedLabel ?? count + ' segments';
         info.replaceChildren();
         info.scrollTop = 0;
         const bounds = L.latLngBounds();

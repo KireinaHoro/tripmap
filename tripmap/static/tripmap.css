@@ -11,7 +11,47 @@
     color: #243e50;
 }
 #trip-map summary { cursor: pointer; padding: 8px 12px; font-weight: bold; }
-#trip-map .trip-toolbar { position: relative; display: flex; gap: 4px; padding: 0 10px 8px; }
+#trip-map .trip-navigation {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+    gap: 2px 16px;
+    padding: 0 10px 5px;
+}
+#trip-map .trip-toolbar:not([hidden]) {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) 34px;
+    column-gap: 4px;
+}
+#trip-map .trip-dots {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+#trip-map .trip-dots button {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    background: transparent;
+}
+#trip-map .trip-dots button::before {
+    content: "";
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid #738d9c;
+    box-sizing: border-box;
+}
+#trip-map .trip-dots .trip-past::before { background: #94adb9; border-color: #94adb9; }
+#trip-map .trip-dots button[aria-pressed="true"]::before {
+    background: #126174;
+    border-color: #126174;
+    box-shadow: 0 0 0 2px white, 0 0 0 3px #126174;
+}
+#trip-map .trip-dots button:is(:hover, :focus-visible)::before { border-color: #126174; }
 #trip-map button {
     width: 34px; padding: 0;
     height: 34px;
@@ -119,13 +159,11 @@
     border: 1px solid #bccbd2; border-radius: 4px; font-weight: 500;
 }
 #trip-map .trip-menu {
-    position: absolute; z-index: 1100; top: 37px; left: 10px; right: 10px;
+    position: absolute; z-index: 1100; top: 37px; left: 0; right: 0;
     max-height: min(42vh, 380px); overflow: auto; overscroll-behavior: contain;
     background: white; padding: 5px; border: 1px solid #bccbd2;
     border-radius: 5px; box-shadow: 0 6px 18px #142b3833;
 }
-#trip-map .trip-day { margin-top: 5px; border-top: 1px solid #ccd6db; background: #eff4f6; }
-#trip-map .trip-choice.trip-day button { background: transparent; font-weight: bold; }
 #trip-map .trip-choice { display: flex; align-items: center; }
 #trip-map .trip-choice input { margin: 6px 9px; width: 17px; height: 17px; flex: none; cursor: pointer; accent-color: #16647a; }
 #trip-map .trip-choice button {
