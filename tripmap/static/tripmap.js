@@ -168,7 +168,37 @@ function lineColor(id, line) {
     return 'hsl(' + hash % 360 + ', 64%, 39%)';
 }
 
-function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, language, credit, signs = {}}) {
+// Keep repeat visits distinct in the itinerary but draw one pin per venue.
+function placeVisits(places) {
+    const visits = new Map();
+    const walkPlaces = Object.create(null);
+    for (const [key, place] of Object.entries(places)) {
+        for (const visit of place.visits) {
+            const entry = {...visit, key, place};
+            visits.set(visit.id, entry);
+            if (visit.during) {
+                walkPlaces[visit.during] ??= Object.create(null);
+                walkPlaces[visit.during][visit.id] = entry;
+            }
+        }
+    }
+    return {visits, walkPlaces};
+}
+
+function visibleVisits(visits, active, focus) {
+    const visible = new Map();
+    for (const visit of visits.values()) {
+        if (!visit.place.point) continue;
+        if (!active.size || visit.related.some(i => active.has(i))) {
+            if (!visible.has(visit.key)) visible.set(visit.key, visit);
+        }
+    }
+    if (focus?.place.point) visible.set(focus.key, focus);
+    return [...visible.values()].sort((a,b) => Number(b === focus) - Number(a === focus));
+}
+
+function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}) {
+    const {visits, walkPlaces} = placeVisits(places);
     const {days, remap} = displayTimeline(sourceDays, walkPlaces);
     function element(parent, tag, text) {
         const node = document.createElement(tag);
@@ -214,6 +244,9 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     const caption = element(bar, 'strong');
     const prev = control(bar, '↑', 'Previous segment');
     const next = control(bar, '↓', 'Next segment');
+    const card = element(stack, 'div');
+    card.className = 'trip-place-card';
+    card.hidden = true;
     const info = element(stack, 'div');
     info.className = 'trip-info';
     const notice = element(stack, 'small');
@@ -295,7 +328,89 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         anchor.dataset.tripLegs = JSON.stringify(ids);
     }
 
+    for (const link of document.querySelectorAll('a[data-trip-visit]')) {
+        link.addEventListener('click', event => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+            event.preventDefault();
+            details.open = true;
+            // If the map isn't visible, let the article's scroll handler settle first.
+            const box = map.getContainer().getBoundingClientRect();
+            if (box.top < 0 || box.bottom > innerHeight) {
+                panel.scrollIntoView({block: 'center', behavior: 'instant'});
+                follow();
+            }
+            focusPlace(visits.get(link.dataset.tripVisit));
+        });
+    }
+
     const overview = L.latLngBounds();
+    const byLeg = new Map();
+    const byDate = new Map();
+    for (const visit of visits.values()) {
+        visit.ids = expand(remap(visit.legs));
+        visit.related = visit.ids.concat(visit.departure == null ? [] : expand(remap([visit.departure])));
+        const {point} = visit.place;
+        if (point) overview.extend([point[1], point[0]]);
+        const first = visit.ids[0];
+        if (visit.during && legs[first]?.mode === 'walk') continue;
+        const dated = first == null || !(visit.during || visit.after || visit.before);
+        const index = dated ? byDate : byLeg;
+        const key = dated ? visit.date : first;
+        if (!index.has(key)) index.set(key, []);
+        index.get(key).push(visit);
+    }
+
+    function focusPlace(visit) {
+        show(visit.ids, true, true, visit);
+    }
+
+    function placeName(parent, visit) {
+        const {place} = visit;
+        const name = control(parent, place.name, [place.name, place.en].filter(Boolean).join(' · '));
+        name.className = 'trip-place-name';
+        name.dataset.visit = visit.id;
+        name.lang = language;
+        name.onclick = event => { event.stopPropagation(); focusPlace(visit); };
+        if (visit.confidence === 'inferred') element(name, 'small', ' (inferred)');
+    }
+
+    function placeList(parent, list) {
+        if (!list) return;
+        const box = element(parent, 'div');
+        box.className = 'trip-place-list';
+        for (const visit of list) placeName(box, visit);
+    }
+
+    function placeCard(visit) {
+        card.replaceChildren();
+        card.hidden = !visit;
+        if (!visit) return;
+        const {place} = visit;
+        const close = control(card, '×', 'Return to route');
+        close.onclick = () => show(selectedIds);
+        element(card, 'strong', place.name).lang = language;
+        if (place.en) element(card, 'div', place.en);
+        const meta = [visit.date, place.kind];
+        if (visit.confidence === 'inferred') meta.push('inferred');
+        if (!place.point) meta.push('location unavailable');
+        element(card, 'small', meta.join(' · '));
+        if (place.url) {
+            const link = element(card, 'a', 'Website ↗');
+            link.href = place.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+        }
+        if (place.visits.length > 1) {
+            const others = element(card, 'div');
+            for (const other of place.visits) {
+                if (other.id === visit.id) continue;
+                const button = control(others, other.date, 'Show visit on ' + other.date);
+                button.className = 'trip-place-name';
+                button.onclick = () => focusPlace(visits.get(other.id));
+            }
+        }
+    }
+
     const paths = legs.map((leg, i) => {
         const parts = (leg.parts || [leg.shape]).filter(Boolean).map(id => shapes[id]);
         if (!parts.length) return null;
@@ -331,11 +446,6 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         if (!leg.places.length) return;
         const list = element(row, 'section');
         list.lang = language;
-        function placeName(parent, place) {
-            const name = element(parent, 'span', place.name);
-            name.title = place.en || '';
-            if (place.confidence === 'inferred') element(name, 'small', ' (inferred)');
-        }
         leg.places.slice(0, 2).forEach((place, n) => {
             if (n) list.append(' · ');
             placeName(list, place);
@@ -401,7 +511,24 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             path + '" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>';
         return icon;
     }
-    function prepareLabels(events) {
+    const pinPaths = {
+        lodging: 'M3 20V5M3 16H21V20M3 12H21V16M7 9H10M14 12V7H19Q21 7 21 10V12',
+        restaurant: 'M4 3V9Q4 12 8 12T12 9V3M8 3V21M19 3Q15 7 15 13H19M19 3V21',
+        cafe: 'M3 8H17V14Q17 18 13 18H7Q3 18 3 14ZM17 9H20Q24 13 17 14M3 21H19M8 3V5M13 3V5',
+        research: 'M9 3H15M10 3V10L4 20Q4 21 6 21H18Q20 21 20 20L14 10V3M8 14H16',
+        park: 'M12 2L5 11H8L3 17H21L16 11H19ZM12 17V22',
+        shrine: 'M2 4Q12 7 22 4M4 10H20M8 6L6 21M16 6L18 21M12 6V10',
+        temple: 'M12 2V5M4 10L12 5L20 10ZM7 10V20M17 10V20M3 20H21M11 20V15H13V20',
+        castle: 'M4 21V4H7V8H10V4H14V8H17V4H20V21ZM10 21V15Q12 12 14 15V21',
+        museum: 'M2 9L12 3L22 9ZM5 12V18M12 12V18M19 12V18M2 21H22',
+        shop: 'M4 8H20L21 21H3ZM8 10V6A4 4 0 0 1 16 6V10',
+        onsen: 'M4 13C-5 23 29 23 20 13M7 3C3 7 11 9 7 13M12 3C8 7 16 9 12 13M17 3C13 7 21 9 17 13',
+        viewpoint: 'M2 18L9 6L14 14L17 9L22 18ZM17 3H18',
+        landmark: 'M12 22Q-2 6 12 3Q26 6 12 22ZM9 10A3 3 0 1 0 15 10A3 3 0 1 0 9 10'
+    };
+    const pins = [];
+    function prepareLabels(events, visible) {
+        pins.length = 0;
         icons.clear();
         labels.replaceChildren();
         entries.length = 0;
@@ -418,6 +545,26 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             }
             node.append(name);
             entries.push({node, points});
+        }
+        for (const visit of visible) {
+            const {place} = visit;
+            const point = L.latLng(place.point[1], place.point[0]);
+            const leader = element(labels, 'span');
+            leader.className = 'trip-pin-leader';
+            const pin = control(labels, '', [place.name, place.en].filter(Boolean).join(' · '));
+            pin.className = 'trip-pin trip-pin-' + place.kind;
+            pin.dataset.visit = visit.id;
+            pin.classList.toggle('trip-inferred', visit.confidence === 'inferred');
+            pin.classList.toggle('trip-focus', visit === focusedVisit);
+            pin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
+                (pinPaths[place.kind] || pinPaths.landmark) +
+                '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
+            L.DomEvent.disableClickPropagation(pin);
+            pin.onclick = () => focusPlace(visit);
+            const label = element(labels, 'div', place.name);
+            label.className = 'trip-place-label';
+            label.lang = language;
+            pins.push({pin, leader, node: label, points: [point], visit});
         }
         const stopsToLabel = new Map();
         const throughStops = new Set();
@@ -441,7 +588,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             if (marker) addLabel(throughStops.has(id) && !events.has(id) ? [] : companies.values(),
                 stops[id].name, true, [marker.getLatLng()]);
         }
-        for (const entry of entries) {
+        for (const entry of [...entries, ...pins]) {
             entry.w = entry.node.offsetWidth;
             entry.h = entry.node.offsetHeight;
         }
@@ -461,9 +608,10 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             placed.push({left: x-halfWidth, right: x+halfWidth, top: y-r, bottom: y+r});
         }
         const size = map.getSize();
-        function place({node, points, w, h}) {
+        function place({node, points, w, h, offsetX = 0, offsetY = 0}) {
             for (const point of points) {
-                const {x, y} = map.latLngToContainerPoint(point);
+                const position = map.latLngToContainerPoint(point);
+                const x = position.x + offsetX, y = position.y + offsetY;
                 if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
                 const positions = [
                     [x - w/2, y - h - 15], [x - w/2, y + 15],
@@ -484,7 +632,42 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             }
             node.style.visibility = 'hidden';
         }
+        // In a selected area, point back to the venue when a station occupies its pixel.
+        const offsets = [[0,0], [0,-28], [28,0], [-28,0], [0,28],
+                         [24,-24], [-24,-24], [24,24], [-24,24]];
+        for (const entry of pins) {
+            const {pin, points, visit, node, leader} = entry;
+            const {x, y} = map.latLngToContainerPoint(points[0]);
+            pin.hidden = leader.hidden = true;
+            node.style.visibility = 'hidden';
+            if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
+            for (const [dx, dy] of offsets) {
+                if (!selectedIds.length && (dx || dy)) break;
+                const cx = x + dx, cy = y + dy;
+                if (cx < 13 || cy < 13 || cx > size.x-13 || cy > size.y-30 ||
+                    (cx < 52 && cy < 86)) continue;
+                if (visit !== focusedVisit && placed.some(r => cx-13 < r.right && cx+13 > r.left &&
+                    cy-13 < r.bottom && cy+13 > r.top)) continue;
+                entry.offsetX = dx;
+                entry.offsetY = dy;
+                pin.hidden = false;
+                pin.style.transform = 'translate(' + (cx-12) + 'px,' + (cy-12) + 'px)';
+                if (dx || dy) {
+                    leader.hidden = false;
+                    leader.style.width = Math.hypot(dx, dy) + 'px';
+                    leader.style.transform = 'translate(' + x + 'px,' + y + 'px) rotate(' +
+                        Math.atan2(dy, dx) + 'rad)';
+                }
+                placed.push({left: cx-13, right: cx+13, top: cy-13, bottom: cy+13});
+                break;
+            }
+        }
+        if (focusedVisit && pins[0]?.visit === focusedVisit && !pins[0].pin.hidden) place(pins[0]);
         entries.forEach(place);
+        for (const entry of pins) {
+            if (!entry.pin.hidden && entry.visit !== focusedVisit &&
+                (selectedIds.length || map.getZoom() >= 14)) place(entry);
+        }
     }
     map.on('move moveend', drawLabels);
 
@@ -527,6 +710,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         const heading = control(info, day.label, 'Select ' + day.label);
         heading.className = 'trip-date';
         heading.onclick = () => show(day.ids);
+        placeList(info, byDate.get(day.label));
         for (const [n, group] of day.groups.entries()) {
             const row = element(info, 'div');
             row.className = 'trip-segment';
@@ -535,6 +719,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
             const body = element(row, 'div');
             body.className = 'trip-legs';
             for (const i of group) renderLeg(body, i);
+            for (const i of group) placeList(body, byLeg.get(i));
             const check = element(row, 'input');
             check.type = 'checkbox';
             check.setAttribute('aria-label', 'Include ' + name);
@@ -579,6 +764,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     }
 
     let selectedIds = [];
+    let focusedVisit;
     function step(direction) {
         const target = segmentTarget(segments, currentDay, selectedIds, direction);
         show(target === undefined ? [] : [target]);
@@ -588,7 +774,9 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     prevDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
     nextDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
 
-    function show(ids, animate = true, reveal = true) {
+    function show(ids, animate = true, reveal = true, focus = null) {
+        focusedVisit = focus;
+        placeCard(focus);
         ids = expand(ids);
         selectedIds = ids;
         prev.disabled = !ids.length;
@@ -633,14 +821,18 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
                 bounds.extend(marker.getLatLng());
             } else marker.remove();
         }
+        const visible = visibleVisits(visits, active, focus);
+        for (const {place} of visible) bounds.extend([place.point[1], place.point[0]]);
         if (ids.length && !bounds.isValid()) {
             notice.textContent = 'No mapped route for this section. Showing the trip overview.';
         } else if (missing) notice.textContent = ids.every(i => !paths[i])
             ? 'Station locations only · track geometry unavailable.'
             : 'Some routes are not mapped yet.';
-        prepareLabels(events);
+        prepareLabels(events, visible);
         if (map.getZoom() != null) drawLabels();
-        const target = bounds.isValid() ? bounds : overview;
+        const location = focus?.place.point;
+        const target = location ? L.latLngBounds([[location[1], location[0]]])
+            : ids.length && bounds.isValid() ? bounds : overview;
         const fit = {padding: [28, stations.size ? 52 : 26], maxZoom: 17};
         if (!target.isValid()) {
             map.fitWorld();
@@ -654,7 +846,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     details.ontoggle = () => {
         if (details.open) {
             map.invalidateSize();
-            show(selectedIds, false);
+            show(selectedIds, false, true, focusedVisit);
         }
     };
     // Keep the inline footprint while a theme floats the map into its gutter.
@@ -677,7 +869,7 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
     new ResizeObserver(() => {
         if (!details.open || !canvas.clientWidth) return;
         map.invalidateSize({pan: false});
-        show(selectedIds, false);
+        show(selectedIds, false, true, focusedVisit);
     }).observe(canvas);
     let current;
     function follow() {
@@ -685,7 +877,9 @@ function renderTrip({days: sourceDays, walkPlaces, lines, stops, shapes, languag
         const anchor = anchors.filter(a => a.getBoundingClientRect().top <= innerHeight * 0.55).pop() || null;
         if (current === anchor) return;
         current = anchor;
-        show(anchor ? JSON.parse(anchor.dataset.tripLegs) : []);
+        const visit = visits.get(anchor?.dataset.tripVisit);
+        if (visit) focusPlace(visit);
+        else show(anchor ? JSON.parse(anchor.dataset.tripLegs) : []);
     }
     addEventListener('scroll', follow, {passive: true});
     addEventListener('resize', () => { dock(true); follow(); });

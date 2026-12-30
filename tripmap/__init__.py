@@ -184,19 +184,26 @@ class TripProcessor(Treeprocessor):
             return
         trip, = self.md.Meta["trip"]
         data, index = load_trip(trip, self.directory)
+        visits = {}
         if any((self.directory / f"{trip}.pois.{suffix}").is_file()
                for suffix in ("zip", "local.json")):
             from .pois import load_pois
-            places = load_pois(trip, self.directory, data["days"])
-            by_walk = {}
-            for key, place in places.items():
+            data["places"] = load_pois(trip, self.directory, data["days"])
+            for key, place in data["places"].items():
                 for visit in place["visits"]:
+                    # Attach a visit to the correct end of a multi-ride journey.
+                    after, before = visit["after"], visit["before"]
                     if visit["during"]:
-                        by_walk.setdefault(visit["during"], {})[key] = {
-                            "name": place["name"], "en": place["en"],
-                            "confidence": visit["confidence"]}
-            if by_walk:
-                data["walkPlaces"] = by_walk
+                        ids = selection(visit["during"], index)
+                    elif after or before:
+                        ids = [index[after][1] - 1] if after else [index[before][0]]
+                    else:
+                        ids = selection(visit["date"], index)
+                    visit["legs"] = ids
+                    if after and before:
+                        visit["departure"] = index[before][0]
+                    visits[visit["id"]] = visit
+                visits[key] = place["visits"][0]
         if trip in self.credits:
             data["credit"] = self.credits[trip]
         signs = self.directory / f"{trip}.signs.json"
@@ -211,6 +218,18 @@ class TripProcessor(Treeprocessor):
                     check(re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*[.](?:png|svg|webp)", url),
                           f"invalid local sign URL {url}")
             data["signs"] = artwork
+
+        def resolve_visit(key):
+            check(key in visits, f"unknown place or visit {key}")
+            return visits[key]
+
+        for link in root.iter("a"):
+            href = link.get("href", "")
+            if href.startswith("poi:"):
+                visit = resolve_visit(href[4:])
+                link.set("href", "#trip-map")
+                link.set("data-trip-visit", visit["id"])
+
         maps = 0
         for p in root.iter("p"):
             if len(p):
@@ -223,7 +242,13 @@ class TripProcessor(Treeprocessor):
                 p.set("data-url", f"/trips/{trip}.json")
                 p.text = "Interactive trip map requires JavaScript."
             elif match := re.fullmatch(r"\[trip:\s*(.*?)\]", text):
-                ids = selection(match[1], index)
+                token = match[1].strip()
+                if token.startswith("@"):
+                    visit = resolve_visit(token[1:])
+                    ids = visit["legs"]
+                    p.set("data-trip-visit", visit["id"])
+                else:
+                    ids = selection(token, index)
                 p.tag = "div"
                 p.set("data-trip-legs", json.dumps(ids))
                 p.text = None

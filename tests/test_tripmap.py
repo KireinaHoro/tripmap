@@ -71,13 +71,24 @@ class TripTests(unittest.TestCase):
         visit = dict(id="garden-first", date=day["date"], during="garden",
                      after=None, before=None, confidence="inferred")
         place = dict(name="庭園", en="Garden", kind="park", visits=[visit], point=None, url=None)
-        (self.directory / "kansai-2026.pois.local.json").write_text(json.dumps({"park": place}))
+        hotel = dict(name="宿", en="Inn", kind="lodging", point=[135, 35], url=None,
+                     visits=[dict(visit, id="overnight", during=None, after="arrival", before="garden")])
+        (self.directory / "kansai-2026.pois.local.json").write_text(
+            json.dumps({"park": place, "inn": hotel}))
         with tempfile.TemporaryDirectory() as output:
-            markdown.markdown("Trip: kansai-2026\n\n[trip-map]",
-                              extensions=["meta", TripExtension(output, self.directory)])
+            html = markdown.markdown(
+                "Trip: kansai-2026\n\n[trip-map]\n\n[trip: @park]\n\n[trip: @garden-first]\n\n[庭園](poi:park)",
+                extensions=["meta", TripExtension(output, self.directory)])
+            self.assertEqual(html.count('data-trip-visit="garden-first"'), 3)
+            self.assertIn('href="#trip-map"', html)
+            with self.assertRaisesRegex(ValueError, "unknown place"):
+                markdown.markdown("Trip: kansai-2026\n\n[trip-map]\n\n[trip: @typo]",
+                                  extensions=["meta", TripExtension(output, self.directory)])
             data = json.loads((Path(output) / "trips/kansai-2026.json").read_text())
-            self.assertEqual(data["walkPlaces"]["garden"]["park"],
-                             dict(name="庭園", en="Garden", confidence="inferred"))
+            self.assertEqual(data["places"]["park"]["visits"][0]["legs"], [2])
+            stay = data["places"]["inn"]["visits"][0]
+            self.assertEqual(stay["legs"], [1])
+            self.assertEqual(stay["departure"], 2)
 
     def test_signs(self):
         signs = self.directory / "kansai-2026.signs.json"

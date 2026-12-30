@@ -224,3 +224,40 @@
     #trip-map .trip-layout .trip-info { max-height: none; flex: 1; }
     #trip-map .trip-stack { border-left: 1px solid #ccd6db; }
 }
+#trip-map .trip-labels .trip-pin {
+    position: absolute; left: 0; top: 0;
+    pointer-events: auto; box-sizing: border-box;
+    width: 24px; height: 24px; padding: 3px;
+    border-radius: 50%; border: 1px solid currentColor;
+    background: #fffaf0; color: #83451c; box-shadow: 0 0 0 2px #fffe;
+}
+#trip-map .trip-pin svg { display: block; width: 100%; height: 100%; }
+#trip-map .trip-pin:is(.trip-pin-park,.trip-pin-viewpoint) { color: #23664b; background: #f1fcf4; }
+#trip-map .trip-pin:is(.trip-pin-lodging,.trip-pin-research) { color: #524580; background: #f8f5ff; }
+#trip-map .trip-pin:is(.trip-pin-shrine,.trip-pin-temple,.trip-pin-castle) { color: #993937; background: #fff7f3; }
+#trip-map .trip-pin.trip-inferred { border-style: dashed; }
+#trip-map .trip-labels .trip-pin:is(.trip-focus,:hover,:focus-visible) {
+    color: white; background: #126174; box-shadow: 0 0 0 3px #fff, 0 0 0 5px #12617466;
+}
+#trip-map .trip-labels .trip-place-label {
+    color: #493725; padding: 0 5px; background: #fffdf5ee; border: 1px solid #dccdb8;
+    max-width: 200px; text-overflow: ellipsis; overflow: hidden;
+}
+#trip-map button.trip-place-name {
+    display: inline; width: auto; height: auto; background: transparent; border: none;
+    font: inherit; text-align: left; color: #235a69; text-decoration: underline dotted;
+    text-underline-offset: 3px; overflow-wrap: anywhere;
+}
+#trip-map .trip-place-list { padding: 3px 0; }
+#trip-map .trip-place-list button, #trip-map .trip-walk-more button { display: block; }
+#trip-map .trip-place-card {
+    padding: 8px 10px; background: #fffaf0; border-bottom: 1px solid #dccdb8;
+    overflow-wrap: anywhere; max-height: 18vh; overflow: auto; flex-shrink: 0;
+}
+#trip-map .trip-place-card > button { float: right; width: 26px; height: 26px; }
+#trip-map .trip-place-card a { margin-left: 8px; color: #235a69; }
+#trip-map .trip-pin-leader {
+    position: absolute; left: 0; top: 0; height: 1px;
+    background: #635448; transform-origin: left center;
+}
+#trip-map .trip-labels .trip-pin { z-index: 1; }

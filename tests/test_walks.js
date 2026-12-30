@@ -98,3 +98,16 @@ assert.equal(browser.stackActions(roundTrip, directional)[0].end, 'exit');
 assert.deepEqual([...browser.markerActions(new Set(['exit', 'entry']))], ['reentry']);
 assert.deepEqual([...browser.markerActions(new Set(['entry', 'exit', 'change']))], ['reentry', 'change']);
 assert.deepEqual([...browser.markerActions(new Set(['exit']))], ['exit']);
+
+const hotel = {point: [135,35], visits: [{id:'first'}, {id:'second'}]};
+const poi = browser.placeVisits({hotel, garden: {point: null, visits: [{id:'garden', during:'walk'}]}});
+const [stay1, stay2, garden] = poi.visits.values();
+stay1.related = [0,1];
+stay2.related = [5];
+garden.related = [2];
+assert.equal(poi.walkPlaces.walk.garden, garden);
+assert.equal(browser.visibleVisits(poi.visits, new Set()).length, 1);
+assert.equal(browser.visibleVisits(poi.visits, new Set([1]))[0], stay1);
+assert.equal(browser.visibleVisits(poi.visits, new Set([5]))[0], stay2);
+assert.equal(browser.visibleVisits(poi.visits, new Set([2])).length, 0);
+assert.equal(browser.visibleVisits(poi.visits, new Set([0,5]), stay2)[0], stay2);

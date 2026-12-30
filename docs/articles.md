@@ -26,6 +26,38 @@ IDs as endpoints. Unknown IDs and reversed ranges are build errors.
 A known selection without geometry should show its itinerary and leave
 the map at overview. No separate scene file is needed.
 
+## Places and visits
+
+Put the optional [POI companion](archive-v2.md#poi-companion-archive-v1)
+beside the trip ZIP. Use a place ID to open its first visit or a visit ID
+to select a specific occurrence. A link in prose focuses the map on click.
+A standalone directive focuses it as the reader scrolls past.
+
+```markdown
+We got off the Port Liner to visit [R-CCS](poi:r-ccs).
+
+[trip: @r-ccs]
+
+[trip: @grids-namba-second]
+```
+
+Missing IDs fail the build. The two archives and any local overrides
+supply the names and locations, so article text needs no coordinates.
+
+Click a map symbol or an itinerary place name for the local and English
+names, visit date, category, website when supplied, and other visit dates.
+Close the card to return to the route. A dashed outline marks an inferred
+visit. A short line points from a displaced icon to the actual location.
+Zoom in to separate nearby places. Places without coordinates remain in
+the itinerary and open a card without a pin.
+
+A visit during a walk belongs to that walk. Between rides the place appears
+under the arriving segment and on the map for either connecting ride.
+With only a departure, it appears on that ride. A date-only visit is
+listed under its day heading. A repeat visit shares its venue's pin.
+
+## Exploring the map
+
 The map loads Leaflet 1.9.4 from the extension and requests basemap tiles from
 OpenStreetMap in the reader's browser. The build runs offline. Use the map
 controls to inspect a day or journey independently of the prose. Scrolling
@@ -76,8 +108,8 @@ even on the same line. Each line retains its colour whenever it reappears.
 
 Line badges show a route code or the operator abbreviation. Station labels
 show the operator, including both companies at a shared interchange. The map
-updates labels during movement and omits collisions in tight views. The list
-below the map retains each selected line and its endpoints.
+updates labels during movement and omits collisions in tight views. The itinerary
+retains each selected line and its endpoints.
 
 With [local artwork](integration.md#local-operator-and-line-artwork), dark
 route labels use the line symbol or the operator logo. Station names use
