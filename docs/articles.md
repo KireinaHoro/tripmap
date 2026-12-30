@@ -32,18 +32,21 @@ picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
-Click a name to select it alone, or use checkboxes to combine rides, walks
-or days. Whole trip clears the selection. The bottom panel lists the service
-once above its lines. Green and rust door symbols mark entry from a walk
-and exit to a walk. Independent return rides that retrace the same line
-show exit and re-entry even without a recorded walk. Opposing arrows mark a change of vehicle. Through
-services keep a plain station dot at the line boundary.
+Click a date divider to select its whole day or a name to select one journey.
+Checkboxes combine rides, walks or days. Whole trip clears the selection.
+Article sections follow scrolling and stay out of the picker.
 
-Use the arrows beside the picker to step through rides and walks in
-chronological order. The first forward step from the overview selects
-the first leg. Stepping back from that leg restores the overview.
-For a day or journey, the arrows move outside the selected range.
-Unobserved gaps are skipped. A leg without geometry remains selectable.
+The inner arrows (← →) step through rides and walks. The outer arrows
+(« ») select whole days. Both pairs move beyond the current selection.
+From the overview, → selects the first ride or walk and » selects the first
+day. Stepping back past the start restores the overview. Unobserved gaps
+are skipped. A leg without geometry remains selectable.
+
+The bottom panel lists the service once above its lines. Green and rust
+door symbols mark entry from a walk and exit to a walk. Independent return
+rides that retrace the same line show exit and re-entry even without a
+recorded walk. Opposing arrows mark a change of vehicle. Through services
+keep a plain station dot at the line boundary.
 
 Consecutive walking recordings on the same day appear as one walk when
 only gaps separate them. Selecting either recording highlights the entire

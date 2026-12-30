@@ -85,6 +85,12 @@ function serviceHeading(legs, i) {
         ? undefined : service;
 }
 
+// Days and selections are sorted, with gaps removed.
+function adjacentDay(days, selected, direction) {
+    if (direction > 0) return days.find(ids => ids[0] > (selected.at(-1) ?? -1));
+    return days.findLast(ids => ids.at(-1) < selected[0]);
+}
+
 function toggleSegments(selected, ids, checked) {
     const result = new Set(selected);
     for (const id of ids) {
@@ -128,6 +134,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
         node.setAttribute('aria-label', label);
         return node;
     }
+    const prevDay = button('«', 'Previous day');
     const prev = button('←', 'Previous segment');
     const picker = element(toolbar, 'details');
     picker.className = 'trip-picker';
@@ -135,6 +142,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
     const menu = element(picker, 'div');
     menu.className = 'trip-menu';
     const next = button('→', 'Next segment');
+    const nextDay = button('»', 'Next day');
     function closePicker() {
         picker.open = false;
         summary.focus({preventScroll: true});
@@ -180,13 +188,12 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
     const expand = ids => [...new Set(ids.flatMap(i => rides[i]))]
         .filter(i => legs[i].mode !== 'gap').sort((a,b) => a-b);
     const colors = Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, lineColor(id, line)]));
-    const options = new Map();
-    function option(parent, label, ids) {
+    const options = [];
+    const dayGroups = [];
+    function option(parent, label, ids, divider = false) {
         ids = expand(ids);
-        const key = JSON.stringify(ids);
-        if (options.has(key)) return;
         const item = element(parent, 'div');
-        item.className = 'trip-choice';
+        item.className = divider ? 'trip-choice trip-day' : 'trip-choice';
         const check = ids.length ? element(item, 'input') : null;
         if (check) {
             check.type = 'checkbox';
@@ -196,14 +203,15 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
         const select = element(item, 'button', label);
         select.type = 'button';
         select.onclick = () => { closePicker(); show(ids); };
-        options.set(key, {ids, label, check});
+        options.push({ids, label, check});
     }
     option(menu, 'Whole trip', []);
     for (const day of days) {
         const group = element(menu, 'div');
-        element(group, 'strong', day.date);
-        const ids = day.legs.map(leg => legs.indexOf(leg));
-        if (new Set(day.legs.map(x => x.journey)).size > 1) option(group, day.date, ids);
+        const ids = expand(day.legs.map(leg => legs.indexOf(leg)));
+        if (!ids.length) continue;
+        dayGroups.push(ids);
+        option(group, day.date, ids, true);
         for (const journey of new Set(day.legs.filter(x => x.mode !== 'gap').map(x => x.journey))) {
             const parts = ids.filter(i => legs[i].journey === journey);
             option(group, legs[parts[0]].label || journey.replaceAll('-', ' '), parts);
@@ -220,7 +228,6 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
     for (const anchor of anchors) {
         const ids = expand(remap(JSON.parse(anchor.dataset.tripLegs)));
         anchor.dataset.tripLegs = JSON.stringify(ids);
-        option(menu, anchor.previousElementSibling?.textContent || 'Article section', ids);
     }
 
     const overview = L.latLngBounds();
@@ -387,21 +394,27 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
     }
     prev.onclick = () => step(-1);
     next.onclick = () => step(1);
+    prevDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
+    nextDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
 
     function show(ids, animate = true) {
         ids = expand(ids);
         selectedIds = ids;
         prev.disabled = !ids.length;
         next.disabled = ids.at(-1) === segments.at(-1);
+        prevDay.disabled = !ids.length;
+        nextDay.disabled = !adjacentDay(dayGroups, ids, 1);
         const active = new Set(ids);
-        for (const {ids: group, check} of options.values()) {
+        let selectedLabel = ids.length ? null : 'Whole trip';
+        for (const {ids: group, check, label} of options) {
             if (!check) continue;
             const count = group.filter(i => active.has(i)).length;
             check.checked = count === group.length;
+            if (check.checked && count === ids.length) selectedLabel ??= label;
             check.indeterminate = count > 0 && !check.checked;
         }
         const count = new Set(ids.map(i => rides[i])).size;
-        summary.textContent = options.get(JSON.stringify(ids))?.label || count + ' segments';
+        summary.textContent = selectedLabel ?? count + ' segments';
         info.replaceChildren();
         info.scrollTop = 0;
         const bounds = L.latLngBounds();

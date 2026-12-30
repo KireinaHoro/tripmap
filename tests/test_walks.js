@@ -55,3 +55,11 @@ assert.equal(browser.stationActions(visit)[0].end, 'exit');
 assert.equal(browser.stationActions(visit)[1].start, 'entry');
 visit[0].next = 'transfer';
 assert.equal(browser.stationActions(visit)[0].end, 'change');
+
+const groups = [[0], [2, 3, 4], [6, 7], [8, 9]];
+assert.equal(browser.adjacentDay(groups, [], 1), groups[0]);
+assert.equal(browser.adjacentDay(groups, [0], -1), undefined);
+assert.equal(browser.adjacentDay(groups, [3], 1), groups[2]);
+assert.equal(browser.adjacentDay(groups, [3, 6], -1), groups[0]);
+assert.equal(browser.adjacentDay(groups, [3, 6], 1), groups[3]);
+assert.equal(browser.adjacentDay(groups, [8], 1), undefined);
