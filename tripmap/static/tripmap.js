@@ -57,6 +57,10 @@ function rideGroups(legs) {
     return groups;
 }
 
+function rideLabel(line, leg, field = 'name') {
+    return [line[field], leg.service?.[field]].filter(Boolean).join(' · ');
+}
+
 function lineColor(id, line) {
     if (line.color) return line.color;
     let hash = 0;
@@ -229,7 +233,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
             if (paths[i]) {
                 const points = paths[i].getLatLngs()[0];
                 const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
-                addLabel([leg.line], lines[leg.line].name, false, candidates);
+                addLabel([leg.line], rideLabel(lines[leg.line], leg), false, candidates);
             }
             for (const stop of leg.via) {
                 if (!stopsToLabel.has(stop)) stopsToLabel.set(stop, new Map());
@@ -325,9 +329,9 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit, s
                 leg.via.forEach(id => stations.add(id));
                 const label = element(row, 'strong');
                 sign(label, leg.line, false);
-                label.append(line.name);
+                label.append(rideLabel(line, leg));
                 label.lang = language;
-                label.title = line.en || '';
+                label.title = rideLabel(line, leg, 'en');
                 const endpoints = element(row, 'span');
                 endpoints.lang = language;
                 sign(endpoints, leg.line, true);

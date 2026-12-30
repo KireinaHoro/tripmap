@@ -120,7 +120,16 @@ def load_trip(trip, directory=DATA):
             check(math.isfinite(stat["value"]) and stat["value"] >= 0, stamp)
         for n, leg in enumerate(legs):
             fields(leg, "id journey confidence next shape " +
-                   ("line via" if "line" in leg else "mode"))
+                   ("line via" if "line" in leg else "mode"),
+                   "service" if "line" in leg else "")
+            if "service" in leg:
+                service = leg["service"]
+                check(isinstance(service, dict), "invalid service")
+                fields(service, "name en")
+                check(isinstance(service["name"], str) and service["name"].strip()
+                      and (service["en"] is None or
+                           isinstance(service["en"], str) and service["en"].strip()),
+                      "invalid service label")
             key, journey = leg["id"], leg["journey"]
             for name in (key, journey):
                 check(ID.fullmatch(name) and name != "overview"

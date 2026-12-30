@@ -107,6 +107,10 @@ one train continuing onto a second line.
   such as arrival or rccs-outbound. Each occupies one contiguous run on one
   day. Leg IDs are unique across the trip. Keep leg and journey IDs disjoint.
   Reserve overview and date-shaped IDs for map controls.
+- A leg with a line may include `"service":{"name":"特急サザン","en":"Limited Express Southern"}`.
+  Use a nonempty local name and a nonempty English label or null. Repeat the
+  service on each leg of a named through ride. Keep the usual line IDs and
+  omit service when unknown. The map and itinerary show both names.
 - Confidence is confirmed, inferred or unknown and describes the itinerary.
   Next is through (same vehicle), transfer (change vehicle), or end (last
   leg of the journey). Use a separate gap journey for missing travel.

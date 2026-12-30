@@ -28,3 +28,9 @@ assert.deepEqual([...rides[1]], [0, 1, 2]);
 assert.deepEqual([...rides[3]], [3]);
 assert.equal(browser.lineColor('a', {color: '#127BCD'}), '#127BCD');
 assert.equal(browser.lineColor('jr-nara', {}), browser.lineColor('jr-nara', {}));
+
+const line = {name: '南海本線', en: 'Nankai Main Line'};
+const southern = {service: {name: '特急サザン', en: 'Limited Express Southern'}};
+assert.equal(browser.rideLabel(line, southern), '南海本線 · 特急サザン');
+assert.equal(browser.rideLabel(line, southern, 'en'), 'Nankai Main Line · Limited Express Southern');
+assert.equal(browser.rideLabel(line, {}), '南海本線');
