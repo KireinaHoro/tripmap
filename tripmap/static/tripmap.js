@@ -46,6 +46,24 @@ function displayTimeline(days) {
     return {days: display, remap: ids => [...new Set(ids.map(i => positions[i]))]};
 }
 
+// Each leg keeps its own line and geometry, even across operator boundaries.
+function rideGroups(legs) {
+    const groups = [];
+    legs.forEach((leg, i) => {
+        const group = legs[i - 1]?.next === 'through' ? groups[i - 1] : [];
+        group.push(i);
+        groups.push(group);
+    });
+    return groups;
+}
+
+function lineColor(id, line) {
+    if (line.color) return line.color;
+    let hash = 0;
+    for (const ch of id) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+    return 'hsl(' + hash % 360 + ', 64%, 39%)';
+}
+
 function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) {
     const {days, remap} = displayTimeline(sourceDays);
     function element(parent, tag, text) {
@@ -94,6 +112,9 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     siteCredit.innerHTML = credit || '';
     if (credit) map.attributionControl.addAttribution(credit);
     const legs = days.flatMap(day => day.legs);
+    const rides = rideGroups(legs);
+    const expand = ids => [...new Set(ids.flatMap(i => rides[i]))];
+    const colors = Object.fromEntries(Object.entries(lines).map(([id, line]) => [id, lineColor(id, line)]));
     const options = new Map();
     function option(parent, label, ids) {
         const key = JSON.stringify(ids);
@@ -111,17 +132,18 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
         for (const journey of new Set(day.legs.filter(x => x.mode !== 'gap').map(x => x.journey))) {
             const parts = ids.filter(i => legs[i].journey === journey);
             option(group, legs[parts[0]].label || journey.replaceAll('-', ' '), parts);
-            if (parts.length > 1) {
+            if (rides[parts[0]].length < parts.length) {
                 for (const i of parts) {
-                    const leg = legs[i];
-                    option(group, '↳ ' + (lines[leg.line]?.name || leg.id), [i]);
+                    if (rides[i][0] !== i) continue;
+                    const names = rides[i].map(k => lines[legs[k].line]?.name || legs[k].id);
+                    option(group, '↳ ' + names.join(' → '), rides[i]);
                 }
             }
         }
     }
     const anchors = [...document.querySelectorAll('[data-trip-legs]')];
     for (const anchor of anchors) {
-        const ids = remap(JSON.parse(anchor.dataset.tripLegs));
+        const ids = expand(remap(JSON.parse(anchor.dataset.tripLegs)));
         anchor.dataset.tripLegs = JSON.stringify(ids);
         option(picker, anchor.previousElementSibling?.textContent || 'Article section', ids);
     }
@@ -138,7 +160,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
             dashArray: leg.mode === 'walk' ? '5 4' : null,
             attribution: credits.size ? new Option([...credits].join(', ')).innerHTML : null
         }).addTo(map);
-        path.bindTooltip(document.createTextNode(leg.label || leg.journey.replaceAll('-', ' ')));
+        path.bindTooltip(document.createTextNode(lines[leg.line]?.name || leg.label || leg.journey.replaceAll('-', ' ')));
         path.on('click', () => show([i]));
         overview.extend(path.getBounds());
         return path;
@@ -147,11 +169,81 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     for (const [id, stop] of Object.entries(stops)) {
         if (!stop.point) continue;
         const [x,y] = stop.point;
-        const marker = L.circleMarker([y,x], {radius: 5, weight: 3, color: '#c51e32', fillColor: '#fff', fillOpacity: 1});
+        const marker = L.circleMarker([y,x], {radius: 5, weight: 3, color: '#253846', fillColor: '#fff', fillOpacity: 1});
         marker.bindTooltip(document.createTextNode([stop.name, stop.en].filter(Boolean).join(' · ')));
         markers.set(id, marker);
         overview.extend(marker.getLatLng());
     }
+
+    function sign(parent, id, station) {
+        const line = lines[id];
+        const company = line.operatorCode || line.operator;
+        const badge = element(parent, 'span', station ? company : line.code || company);
+        badge.className = station || !line.code ? 'trip-company' : 'trip-code';
+        if (line.mode === 'metro') badge.classList.add('trip-metro');
+        badge.style.setProperty('--line', colors[id]);
+        badge.title = line.operator;
+    }
+
+    // Lay out labels in screen pixels once the camera settles. Keep the
+    // entire itinerary available below even when labels would collide.
+    const labels = element(canvas, 'div');
+    labels.className = 'trip-labels';
+    function drawLabels() {
+        labels.replaceChildren();
+        const placed = [];
+        const size = map.getSize();
+        function place(ids, name, station, points) {
+            const node = element(labels, 'div');
+            node.lang = language;
+            node.className = station ? 'trip-stop' : 'trip-line';
+            for (const id of ids) sign(node, id, station);
+            node.append(name);
+            const w = node.offsetWidth, h = node.offsetHeight;
+            for (const point of points) {
+                const {x, y} = map.latLngToContainerPoint(point);
+                if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
+                const positions = [
+                    [x - w/2, y - h - 9], [x - w/2, y + 9],
+                    [x + 10, y - h/2], [x - w - 10, y - h/2],
+                    [x - w/2, y - h - 33], [x - w/2, y + 33],
+                    [x - w, y - h - 9], [x, y + 9]
+                ];
+                for (const [preferred, top] of positions) {
+                    const left = Math.max(4, Math.min(preferred, size.x - w - 4));
+                    if (top < 3 || top + h > size.y - 32 || (left < 46 && top < 83)) continue;
+                    if (placed.some(r => left < r.right && left + w > r.left &&
+                        top < r.bottom && top + h > r.top)) continue;
+                    node.style.left = left + 'px';
+                    node.style.top = top + 'px';
+                    placed.push({left: left-3, right: left+w+3, top: top-2, bottom: top+h+2});
+                    return;
+                }
+            }
+            node.remove();
+        }
+        const stopsToLabel = new Map();
+        for (const i of selectedIds) {
+            const leg = legs[i];
+            if (!leg.line) continue;
+            if (paths[i]) {
+                const points = paths[i].getLatLngs()[0];
+                const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
+                place([leg.line], lines[leg.line].name, false, candidates);
+            }
+            for (const stop of leg.via) {
+                if (!stopsToLabel.has(stop)) stopsToLabel.set(stop, new Map());
+                stopsToLabel.get(stop).set(lines[leg.line].operator, leg.line);
+            }
+        }
+        // Prioritise shared interchanges over intermediate stops.
+        for (const [id, companies] of [...stopsToLabel].sort((a, b) => b[1].size - a[1].size)) {
+            const marker = markers.get(id);
+            if (marker) place(companies.values(), stops[id].name, true, [marker.getLatLng()]);
+        }
+    }
+    map.on('movestart', () => labels.replaceChildren());
+    map.on('moveend', drawLabels);
 
     const segments = legs.map((_, i) => i).filter(i => legs[i].mode !== 'gap');
     let selectedIds = [];
@@ -165,6 +257,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
     next.onclick = () => step(1);
 
     function show(ids, animate = true) {
+        ids = expand(ids);
         selectedIds = ids;
         prev.disabled = !ids.length;
         next.disabled = ids.at(-1) === segments.at(-1);
@@ -178,7 +271,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
         legs.forEach((leg, i) => {
             const selected = active.has(i);
             paths[i]?.setStyle({
-                color: selected ? '#d21e35' : '#16647a',
+                color: colors[leg.line] || (selected ? '#d21e35' : '#16647a'),
                 opacity: !ids.length || selected ? 0.95 : 0.12,
                 weight: selected ? 5 : 3
             });
@@ -192,13 +285,18 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
                 const line = lines[leg.line];
                 const via = leg.via.map(id => stops[id]);
                 leg.via.forEach(id => stations.add(id));
-                const label = element(row, 'strong', line.name);
+                const label = element(row, 'strong');
+                sign(label, leg.line, false);
+                label.append(line.name);
                 label.lang = language;
                 label.title = line.en || '';
-                element(row, 'span', ' ' + via[0].name + ' → ' + via.at(-1).name).lang = language;
+                const endpoints = element(row, 'span');
+                endpoints.lang = language;
+                sign(endpoints, leg.line, true);
+                endpoints.append(via[0].name + ' → ' + via.at(-1).name);
                 row.title = via.map(stop => stop.en || stop.name).join(' → ');
                 if (leg.confidence !== 'confirmed') element(row, 'small', ' · ' + leg.confidence);
-                if (leg.next !== 'end') element(row, 'small', ' · ' + leg.next);
+                if (leg.next !== 'end') element(row, 'small', leg.next === 'through' ? ' · 直通' : ' · transfer');
             } else row.textContent = leg.label || leg.journey.replaceAll('-', ' ');
         });
         for (const [id, marker] of markers) {
@@ -216,7 +314,7 @@ function renderTrip({days: sourceDays, lines, stops, shapes, language, credit}) 
             ? 'Station locations only · track geometry unavailable.'
             : 'Some routes are not mapped yet.');
         const target = bounds.isValid() ? bounds : overview;
-        const fit = {padding: [26, 26], maxZoom: 17};
+        const fit = {padding: [28, stations.size ? 52 : 26], maxZoom: 17};
         if (!target.isValid()) {
             map.fitWorld();
         } else if (animate && map.getZoom() != null &&

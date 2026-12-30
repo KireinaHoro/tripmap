@@ -32,7 +32,7 @@ picker to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.
 
-Use the arrows beside the picker to step through individual legs in
+Use the arrows beside the picker to step through rides and walks in
 chronological order. The first forward step from the overview selects
 the first leg. Stepping back from that leg restores the overview.
 For a day or journey, the arrows move outside the selected range.
@@ -43,3 +43,12 @@ only gaps separate them. Selecting either recording highlights the entire
 walk. Each recorded path retains its own endpoints, so the map draws no
 line through an unobserved underground passage. A ride or a new day starts
 a separate walk.
+
+Staying on board across a line boundary (直通運転) takes one step. Selecting
+any of its legs highlights the full ride. Changing trains takes another step,
+even on the same line. Each line retains its colour whenever it reappears.
+
+Line badges show a route code or the operator abbreviation. Station labels
+show the operator, including both companies at a shared interchange. The map
+places labels after movement and omits collisions in tight views. The list
+below the map retains each selected line and its endpoints.

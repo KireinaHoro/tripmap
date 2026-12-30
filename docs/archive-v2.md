@@ -59,8 +59,8 @@ one train continuing onto a second line.
     "namba-nankai": {"name":"難波","en":"Namba","point":null}
   },
   "lines": {
-    "nankai-airport": {"operator":"Nankai","name":"南海空港線","en":"Nankai Airport Line","mode":"rail"},
-    "nankai-main": {"operator":"Nankai","name":"南海本線","en":"Nankai Main Line","mode":"rail"}
+    "nankai-airport": {"operator":"Nankai","name":"南海空港線","en":"Nankai Airport Line","mode":"rail","operatorCode":"NK","color":"#157EAB","colorBasis":"custom"},
+    "nankai-main": {"operator":"Nankai","name":"南海本線","en":"Nankai Main Line","mode":"rail","operatorCode":"NK","color":"#12519A","colorBasis":"custom"}
   },
   "days": [
     {
@@ -81,6 +81,27 @@ one train continuing onto a second line.
   references a line and at least two ordered stop IDs in via. Include known
   routing anchors without asserting every stop. For a leg without a line,
   replace line and via with mode (walk, cycle, car, other or gap).
+- Keep one stable line ID across days, directions and reboardings. Split
+  each change of line into its own leg even if the train continues. Set
+  the preceding leg's `next` to `through` only when the traveller stays on
+  board. Through chains form one navigation step, preserving each line's
+  name, badge, colour and path. Use `transfer` for a change of vehicle
+  within the journey, including reboarding the same line. Start a new
+  journey after a walk or visit. Reuse the original line ID in either case.
+- Optional line fields `code` and `operatorCode` are short plain-text signs
+  (1–12 characters). Use the published line symbol, e.g. D for JR奈良線,
+  and a consistent operator abbreviation, e.g. JR. A company-wide station
+  numbering prefix belongs in `operatorCode`. Omit an unknown code. Use
+  the operator badge when a line has no code. Stations show the operator
+  badges of the selected services. Keep artwork and markup out of the ZIP.
+- Optional line `color` is an sRGB string in `#RRGGBB` format. Supply
+  `colorBasis` as `official` for an operator-specified value (for example
+  [GTFS routes.txt route_color](https://gtfs.org/documentation/schedule/reference/#routestxt)
+  with a leading # added), `sampled` for an approximation taken from an
+  operator's map, or `custom` for a display choice (default). For official
+  and sampled colours include `colorSource`, the HTTPS URL of the source.
+  Preserve colour provenance across exports. If uncertain, omit colour
+  fields for a deterministic fallback based on line ID.
 - Dates are unique, increasing local YYYY-MM-DD values. Assign overnight
   journeys to their departure day. Journey IDs are author-friendly aliases
   such as arrival or rccs-outbound. Each occupies one contiguous run on one

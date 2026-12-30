@@ -17,7 +17,9 @@ journey or leg ID. Existing article anchors depend on those IDs.
 > use short, readable journey IDs for new journeys. Reconcile the recordings
 > and transport evidence into one ordered timeline. Distinguish transfers
 > from through services and explicitly record gaps. Keep uncertain routes
-> marked as inferred or unknown. Leave geometry null if you cannot verify
+> marked as inferred or unknown. Reuse line IDs on later rides. Preserve
+> line codes, operator abbreviations, colours and source URLs. Distinguish
+> published colour values from samples taken from a map. Leave geometry null if you cannot verify
 > the route and its redistribution terms. Never invent connecting lines.
 > Reopen the ZIP and check all references. In the chat, list journey IDs
 > by date, changes to previous IDs, unresolved details, source credits and

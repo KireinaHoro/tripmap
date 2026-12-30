@@ -84,7 +84,18 @@ def load_trip(trip, directory=DATA):
                 stops[key]["point"] = coords
     modes = {"rail", "metro", "tram", "bus", "ferry", "air", "other"}
     for key, line in lines.items():
-        fields(line, "operator name en mode")
+        fields(line, "operator name en mode", "color colorBasis colorSource code operatorCode")
+        for field in ("code", "operatorCode"):
+            if field in line:
+                check(isinstance(line[field], str) and 0 < len(line[field].strip()) <= 12,
+                      f"invalid {field} for {key}")
+        if {"color", "colorBasis", "colorSource"} & line.keys():
+            check(re.fullmatch(r"#[0-9a-fA-F]{6}", line.get("color", "")), f"invalid color for {key}")
+            basis = line.get("colorBasis", "custom")
+            check(basis in ("official", "sampled", "custom"), f"invalid colorBasis for {key}")
+            if basis != "custom" or "colorSource" in line:
+                check(re.fullmatch(r"https://[^\s]+", line.get("colorSource", "")),
+                      f"missing or invalid colorSource for {key}")
         check(ID.fullmatch(key) and line["mode"] in modes, f"invalid line {key}")
     for key, stop in stops.items():
         fields(stop, "name en point")

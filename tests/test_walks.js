@@ -19,3 +19,12 @@ assert.equal(days[1].legs.length, 4);
 assert.deepEqual([...remap([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])], [0, 1, 2, 3, 4, 5, 6]);
 assert.deepEqual([...remap([2])], [0]);
 assert.equal(source[0].legs[0].parts, undefined);
+
+const rides = browser.rideGroups([
+    {line: 'a', next: 'through'}, {line: 'b', next: 'through'},
+    {line: 'c', next: 'transfer'}, {line: 'c', next: 'end'}
+]);
+assert.deepEqual([...rides[1]], [0, 1, 2]);
+assert.deepEqual([...rides[3]], [3]);
+assert.equal(browser.lineColor('a', {color: '#127BCD'}), '#127BCD');
+assert.equal(browser.lineColor('jr-nara', {}), browser.lineColor('jr-nara', {}));

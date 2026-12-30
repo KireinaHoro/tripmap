@@ -34,3 +34,47 @@
 #trip-map .leaflet-tile-pane {
     filter: grayscale(95%) contrast(72%) brightness(115%);
 }
+#trip-map .trip-labels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 550;
+    overflow: hidden;
+}
+#trip-map .trip-labels > div {
+    position: absolute;
+    white-space: nowrap;
+    font: 600 12px/20px sans-serif;
+    border-radius: 4px;
+    padding: 1px 5px 1px 2px;
+    color: #142b38;
+    background: #fffffff2;
+    box-shadow: 0 1px 4px #13293538;
+}
+#trip-map .trip-code, #trip-map .trip-company {
+    display: inline-block;
+    padding: 0 3px;
+    min-width: 13px;
+    text-align: center;
+    font: bold 11px/16px sans-serif;
+    margin: 0 4px 0 2px;
+    border-radius: 4px;
+    color: #142b38;
+    background: white;
+    border: 2px solid var(--line);
+}
+#trip-map .trip-company {
+    border: none;
+    border-radius: 2px;
+    background: #314958;
+    color: white;
+    font-size: 10px;
+}
+#trip-map .trip-line .trip-company, #trip-map strong .trip-company {
+    border-left: 5px solid var(--line);
+}
+#trip-map .trip-info strong + span { display: inline-block; margin-left: 4px; }
+#trip-map .trip-code.trip-metro { border-radius: 50%; }
+#trip-map .trip-line .trip-code, #trip-map strong .trip-code {
+    box-shadow: inset 0 -2px var(--line);
+}

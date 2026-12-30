@@ -32,6 +32,18 @@ class TripTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 selection(expr, self.index)
 
+    def test_color_source(self):
+        name = "kansai-2026.trip.zip"
+        with tempfile.TemporaryDirectory() as tmp:
+            with ZipFile(self.directory / name) as source, ZipFile(Path(tmp) / name, "w") as dest:
+                for key in source.namelist():
+                    obj = json.loads(source.read(key))
+                    if key == "itinerary.json":
+                        obj["lines"]["nankai-main"]["colorBasis"] = "official"
+                    dest.writestr(key, json.dumps(obj))
+            with self.assertRaisesRegex(ValueError, "colorSource"):
+                load_trip("kansai-2026", Path(tmp))
+
     def test_article(self):
         with tempfile.TemporaryDirectory() as output:
             html = markdown.markdown(
