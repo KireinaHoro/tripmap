@@ -52,9 +52,15 @@ Zoom in to separate nearby places. Places without coordinates remain in
 the itinerary and open a card without a pin.
 
 A visit during a walk belongs to that walk. Between rides the place appears
-under the arriving segment and on the map for either connecting ride.
+under the arriving segment and on the map for connecting rides on its visit date.
 With only a departure, it appears on that ride. A date-only visit is
 listed under its day heading. A repeat visit shares its venue's pin.
+
+A day selection shows that day's visits. Lodging stays visible from arrival
+through the departure date, including intervening days. A segment shows its
+linked visits and places within 500 metres of its track or stops on that day.
+Separate GPS recordings are checked independently. Selecting a place directly
+always opens that visit.
 
 ## Exploring the map
 

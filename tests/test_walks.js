@@ -111,3 +111,29 @@ assert.equal(browser.visibleVisits(poi.visits, new Set([1]))[0], stay1);
 assert.equal(browser.visibleVisits(poi.visits, new Set([5]))[0], stay2);
 assert.equal(browser.visibleVisits(poi.visits, new Set([2])).length, 0);
 assert.equal(browser.visibleVisits(poi.visits, new Set([0,5]), stay2)[0], stay2);
+
+const stay = {date:'2026-12-10', after:'arrival', before:'departure', legs:[0], departure:3};
+const scoped = browser.placeVisits({
+    lodging: {kind:'lodging', point:[135,35], visits:[{...stay, id:'hotel'}]},
+    soba: {kind:'restaurant', point:[135,35], visits:[{...stay, id:'soba'}]},
+    cafe: {kind:'cafe', point:[135.2,35], visits:[{id:'coffee',date:'2026-12-11',legs:[1,2]}]}
+});
+const pages = [
+    {label:'2026-12-10', ids:[0]}, {label:'2026-12-11', ids:[1,2]},
+    {label:'2026-12-12', ids:[3,4]}
+];
+const shapes = {walk:{geometry:{coordinates:[[134.98,35],[135.02,35]]}}};
+browser.indexVisits(scoped.visits, pages, [{},{},{shape:'walk'},{},{}],
+    shapes, {}, ids => ids, ids => ids);
+const pinsFor = (...ids) => Array.from(browser.visibleVisits(scoped.visits, new Set(ids), null, pages), v => v.id);
+assert.deepEqual(pinsFor(0), ['hotel','soba']);
+assert.deepEqual(pinsFor(1,2), ['hotel','coffee']);
+assert.deepEqual(pinsFor(1), []);
+assert.deepEqual(pinsFor(2), ['hotel']);
+assert.deepEqual(pinsFor(3), ['hotel']);
+assert.deepEqual(pinsFor(2,3), ['hotel']);
+assert.equal(browser.nearLeg([135,35], {via:['station']}, {}, {station:{point:[135,35.004]}}), true);
+assert.equal(browser.nearLeg([135,35], {parts:['a','b']}, {
+    a:{geometry:{coordinates:[[134.98,35],[134.99,35]]}},
+    b:{geometry:{coordinates:[[135.01,35],[135.02,35]]}}
+}, {}), false);

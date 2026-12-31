@@ -185,11 +185,60 @@ function placeVisits(places) {
     return {visits, walkPlaces};
 }
 
-function visibleVisits(visits, active, focus) {
+// Project each recorded part separately so gaps never become imagined paths.
+function nearLeg([lon, lat], leg, shapes, stops) {
+    const scale = 111195 * Math.cos(lat * Math.PI / 180);
+    const limit = 500 ** 2;
+    for (const id of leg.via || []) {
+        const point = stops[id]?.point;
+        if (point && ((point[0]-lon)*scale)**2 + ((point[1]-lat)*111195)**2 <= limit) return true;
+    }
+    for (const id of leg.parts || [leg.shape]) {
+        let x, y;
+        for (const [lng, latitude] of shapes[id]?.geometry.coordinates || []) {
+            const a = (lng-lon)*scale, b = (latitude-lat)*111195;
+            if (a*a + b*b <= limit) return true;
+            if (x !== undefined) {
+                const dx = a-x, dy = b-y;
+                const t = -(x*dx + y*dy) / (dx*dx + dy*dy);
+                if (t > 0 && t < 1 && (x+t*dx)**2 + (y+t*dy)**2 <= limit) return true;
+            }
+            x = a;
+            y = b;
+        }
+    }
+    return false;
+}
+
+function indexVisits(visits, pages, legs, shapes, stops, remap, expand) {
+    for (const visit of visits.values()) {
+        visit.ids = expand(remap(visit.legs));
+        const departure = visit.departure == null ? [] : expand(remap([visit.departure]));
+        const checkout = visit.place.kind === 'lodging'
+            ? pages.find(day => day.ids.includes(departure[0]))?.label : null;
+        const anchors = visit.after || visit.before || visit.during
+            ? new Set([...visit.ids, ...departure]) : new Set();
+        visit.dates = [];
+        visit.related = [];
+        for (const day of pages) {
+            if (day.label < visit.date || day.label > (checkout || visit.date)) continue;
+            visit.dates.push(day.label);
+            for (const i of day.ids) {
+                if (anchors.has(i) || (visit.place.point && nearLeg(visit.place.point, legs[i], shapes, stops))) {
+                    visit.related.push(i);
+                }
+            }
+        }
+    }
+}
+
+function visibleVisits(visits, active, focus, pages = []) {
+    const wholeDays = pages.filter(day => day.ids.every(i => active.has(i)));
     const visible = new Map();
     for (const visit of visits.values()) {
         if (!visit.place.point) continue;
-        if (!active.size || visit.related.some(i => active.has(i))) {
+        if (!active.size || visit.related.some(i => active.has(i)) ||
+            wholeDays.some(day => visit.dates.includes(day.label))) {
             if (!visible.has(visit.key)) visible.set(visit.key, visit);
         }
     }
@@ -344,11 +393,10 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     }
 
     const overview = L.latLngBounds();
+    indexVisits(visits, pages, legs, shapes, stops, remap, expand);
     const byLeg = new Map();
     const byDate = new Map();
     for (const visit of visits.values()) {
-        visit.ids = expand(remap(visit.legs));
-        visit.related = visit.ids.concat(visit.departure == null ? [] : expand(remap([visit.departure])));
         const {point} = visit.place;
         if (point) overview.extend([point[1], point[0]]);
         const first = visit.ids[0];
@@ -821,7 +869,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 bounds.extend(marker.getLatLng());
             } else marker.remove();
         }
-        const visible = visibleVisits(visits, active, focus);
+        const visible = visibleVisits(visits, active, focus, selectedDays);
         for (const {place} of visible) bounds.extend([place.point[1], place.point[0]]);
         if (ids.length && !bounds.isValid()) {
             notice.textContent = 'No mapped route for this section. Showing the trip overview.';
