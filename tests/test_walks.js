@@ -172,11 +172,11 @@ const clock = {
 };
 const views = [];
 const schedule = browser.viewScheduler(() => stops++, clock);
-schedule(true, () => views.push(1));
+schedule(true, burst => { assert.equal(burst, false); views.push(1); });
 now += 100;
 schedule(true, () => views.push(2));
 now += 100;
-schedule(true, () => views.push(3));
+schedule(true, burst => { assert.equal(burst, true); views.push(3); });
 assert.deepEqual(views,[1]);
 assert.equal(stops,2);
 timer();

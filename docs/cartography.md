@@ -35,18 +35,18 @@ public personal blog as publication when checking rights.
 
 ## Current rendering and data provenance
 
-Tripmap uses Leaflet. Sites can load the
-[jpn-oev-basemap renderer](https://github.com/KireinaHoro/jpn-oev-basemap)
-for client-side styling of Shortbread vector tiles. Muted water and woodland
-give context to the rail network. Tripmap reserves space for itinerary labels and selected routes through the
-[optional Leaflet layer](integration.md#optional-vector-basemap).
-The default raster layer is desaturated separately.
+MapLibre GL JS renders the [optional vector style](integration.md#optional-vector-basemap)
+or a muted raster background. Separate GeoJSON layers draw walking tracks,
+rides and stations. Line names, pictograms and clickable places remain HTML
+overlays. They avoid one another but do not participate in MapLibre’s symbol
+collision detection.
+
 Tripmap draws supplied paths and station points independently. Missing geometry
 stays missing. Station positions can frame a journey without suggesting an
 alignment between them. Background rails describe the general network.
 The offline graph determines the actual highlighted trip paths.
 
-- Retain the [Leaflet licence](../tripmap/static/leaflet/LICENSE), visible
+- Retain the MapLibre runtime licence, visible
   [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
   and compliance with the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
   Follow the [vector tile policy](https://operations.osmfoundation.org/policies/vector/)

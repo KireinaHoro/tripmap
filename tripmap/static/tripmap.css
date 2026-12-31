@@ -10,7 +10,7 @@
     font: 14px/1.4 'IBM Plex Sans', sans-serif;
     color: #243e50;
 }
-#trip-map summary { cursor: pointer; padding: 8px 12px; font-weight: bold; }
+#trip-map > details > summary { cursor: pointer; padding: 8px 12px; font-weight: bold; }
 #trip-map .trip-date-label { float: right; font-weight: 500; color: #526976; }
 #trip-map .trip-navigation {
     display: grid;
@@ -56,7 +56,7 @@
     #trip-map .trip-dots { gap: 2px; }
     #trip-map .trip-dots button { width: 25px; height: 25px; font-size: 12px; }
 }
-#trip-map button {
+#trip-map button:where(:not(.maplibregl-ctrl button)) {
     width: 34px; padding: 0;
     height: 34px;
     font-size: 20px;
@@ -66,17 +66,12 @@
     border-radius: 4px;
     cursor: pointer;
 }
-#trip-map button:hover:enabled:where(:not([aria-pressed])) { background: #e0edf2; }
+#trip-map button:hover:enabled:where(:not([aria-pressed], .maplibregl-ctrl button)) { background: #e0edf2; }
 #trip-map button:disabled { opacity: .4; cursor: default; }
 #trip-map .trip-canvas { height: min(25vh, 260px); background: #e8eff1; }
 #trip-map .trip-info { position: relative; max-height: 21vh; overflow: auto; overscroll-behavior: contain; }
 #trip-map .trip-legs > div + div { margin-top: 5px; }
 #trip-map small { color: #526976; font-size: 12px; }
-#trip-map .leaflet-container img { max-width: none; }
-/* Quiet the basemap without fading the itinerary, controls or attribution. */
-#trip-map .trip-raster {
-    filter: grayscale(95%) contrast(72%) brightness(115%);
-}
 #trip-map .trip-labels {
     position: absolute;
     inset: 0;
@@ -261,3 +256,6 @@
     background: #635448; transform-origin: left center;
 }
 #trip-map .trip-labels .trip-pin { z-index: 1; }
+
+#trip-map .trip-layout.trip-list-only { display: block; }
+#trip-map .maplibregl-popup { pointer-events: none; }

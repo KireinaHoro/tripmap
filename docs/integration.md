@@ -32,21 +32,26 @@ MARKDOWN = {
 ```
 
 The optional `credits` argument is a dictionary keyed by trip ID. Its values
-are trusted HTML for Leaflet attribution. Supply these from site configuration
+are trusted HTML for MapLibre attribution. Supply these from site configuration
 and keep untrusted text out of this field. The basemap credits OpenStreetMap
 contributors and links the ODbL terms. To replace a route credit with a
 shorter linked label, put the exact original credit in the link’s
 `data-attribution` attribute. The archive retains its full source metadata.
 Other route credits remain visible.
 
+Serve MapLibre GL JS 6, its module worker, CSS and licence at `/maplibre/`.
+The [Japan ÖV flake](https://github.com/KireinaHoro/jpn-oev-basemap)
+provides this directory as `packages.${system}.maplibre`. Serve `.mjs` as
+JavaScript. For another module location set `data-runtime` on the Tripmap
+script to an absolute URL and update the CSS link.
+
 Include these tags in the article template's head. The generated URLs assume
 the site is served from the domain root.
 
 ```html
 {% if article.trip %}
-<link rel="stylesheet" href="/trips/assets/leaflet/leaflet.css">
+<link rel="stylesheet" href="/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="/trips/assets/tripmap.css">
-<script defer src="/trips/assets/leaflet/leaflet.js"></script>
 <script defer src="/trips/assets/tripmap.js"></script>
 {% endif %}
 ```
@@ -66,21 +71,17 @@ screens. Keep the map in the same scrolling container as the article.
 
 ## Optional vector basemap
 
-Serve the [Japan ÖV basemap](https://github.com/KireinaHoro/jpn-oev-basemap)
-flake’s default output under `/basemap/`, including the decoder licences.
-Load Leaflet first, then the layer, then Tripmap. Set the tile URL on
-the Tripmap script.
+Serve the Japan ÖV flake’s default output under `/basemap/`. Use this
+Tripmap script tag in place of the one above.
 
 ```html
-<script defer src="/basemap/renderer.js"></script>
-<script defer src="/trips/assets/tripmap.js"
-        data-tiles="https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt"></script>
+<script defer src="/trips/assets/tripmap.js" data-style="/basemap/style.json"></script>
 ```
 
-Tripmap supplies a label filter that reserves the rectangles occupied by
-station markers, line names, POIs and active routes. It switches to raster
-tiles if the layer reports a failed source. Omitting the vector script or
-tile URL also selects raster tiles. See the [tile policies](cartography.md#current-rendering-and-data-provenance).
+Tripmap fetches the style as JSON. Use absolute tile URLs. Omitting
+`data-style`, failure to fetch the style or repeated errors before the
+first Shortbread tile loads select the OSM raster background. Both
+backgrounds require WebGL 2. See [tile policies](cartography.md#current-rendering-and-data-provenance).
 
 ## Japan railway provider
 

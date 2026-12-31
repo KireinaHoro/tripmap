@@ -53,7 +53,7 @@ class TripTests(unittest.TestCase):
             self.assertIn('<code>[trip: typo]</code>', html)
             path = Path(output) / "trips/kansai-2026.json"
             self.assertEqual(json.loads(path.read_text()), self.data)
-            for asset in ("tripmap.js", "tripmap.css", "leaflet/leaflet.js", "leaflet/LICENSE"):
+            for asset in ("tripmap.js", "tripmap.css"):
                 self.assertTrue((path.parent / "assets" / asset).is_file())
 
     def test_walk_places(self):

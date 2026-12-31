@@ -15,5 +15,5 @@ Run `nix flake check` to build the Python package and check the documented
 examples and JavaScript syntax. Use `nix develop` for an interactive shell
 and `python -m unittest discover -s tests` for the Python tests.
 
-The repository includes [Leaflet 1.9.4](tripmap/static/leaflet/LICENSE).
+The host supplies MapLibre GL JS 6 and its stylesheet.
 Trip archives, site-specific layouts and credits belong to the consuming site.

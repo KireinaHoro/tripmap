@@ -1,12 +1,16 @@
 'use strict';
 
-const basemapURL = document.currentScript?.dataset.tiles;
 const panel = document.querySelector('#trip-map');
 if (panel) {
-    fetch(panel.dataset.url).then(response => {
+    const {runtime = '/maplibre/maplibre-gl.mjs', style} = document.currentScript.dataset;
+    async function json(url) {
+        const response = await fetch(url);
         if (!response.ok) throw Error(response.statusText);
         return response.json();
-    }).then(renderTrip).catch(error => {
+    }
+    Promise.all([json(panel.dataset.url), import(runtime),
+        style && json(style).catch(error => console.warn('Using raster tiles', error))
+    ]).then(args => renderTrip(...args)).catch(error => {
         console.error(error);
         panel.textContent = 'Trip map unavailable.';
     });
@@ -246,12 +250,12 @@ function viewScheduler(stop, clock = window) {
         last = animate ? now : -Infinity;
         if (burst) {
             stop();
-            pending = clock.setTimeout(render, 180);
-        } else render();
+            pending = clock.setTimeout(() => render(true), 180);
+        } else render(false);
     };
 }
 
-function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}) {
+function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}, gl, base) {
     const {visits, walkPlaces} = placeVisits(places);
     const {days, remap} = displayTimeline(sourceDays, walkPlaces);
     function element(parent, tag, text) {
@@ -304,21 +308,6 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     const info = element(stack, 'div');
     info.className = 'trip-info';
     const notice = element(stack, 'small');
-    // Leaflet 1.9 scales the previous canvas bitmap throughout flyTo. Project
-    // at the current fractional zoom before Canvas._update redraws the paths.
-    const FlightCanvas = L.Canvas.extend({
-        _onZoom(event) {
-            if (!event.flyTo) return L.Canvas.prototype._onZoom.call(this, event);
-            this.flying = true;
-            try {
-                this._onZoomEnd();
-            } finally {
-                this.flying = false;
-            }
-            this._update();
-        }
-    });
-    const map = L.map(canvas, {scrollWheelZoom: false, renderer: new FlightCanvas()});
     const attribution = [
         '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors · ODbL</a>'
     ];
@@ -332,36 +321,13 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         attribution.push(link.outerHTML);
     }
     const covered = coveredCredits(siteCredit.content);
-    const creditLine = attribution.join(' | ');
-    function rasterBasemap() {
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            className: 'trip-raster', maxZoom: 19, attribution: creditLine
-        }).addTo(map);
-    }
-    let background, reserved = [], highlighted = [];
-    function allowBaseLabel(box, label) {
-        if (reserved.some(r => box.left < r.right && box.right > r.left &&
-            box.top < r.bottom && box.bottom > r.top)) return false;
-        // Keep city captions clear of the selected route. Only Tripmap knows
-        // which polylines represent highlighted journeys.
-        if (!['city', 'state_capital', 'capital'].includes(label.kind)) return true;
-        for (let x = box.left + 9; x < box.right - 5; x += 11) {
-            const point = map.containerPointToLayerPoint([x, (box.top + box.bottom) / 2]);
-            if (highlighted.some(path => path.closestLayerPoint(point)?.distance < 11)) return false;
-        }
-        return true;
-    }
-    if (basemapURL && L.jpnOevBasemap) {
-        background = L.jpnOevBasemap(basemapURL, {
-            attribution: creditLine, labelFilter: allowBaseLabel
-        });
-        background.once('sourceerror', () => {
-            background.remove();
-            background = null;
-            rasterBasemap();
-        });
-        background.addTo(map);
-    } else rasterBasemap();
+    const raster = {
+        type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'],
+        tileSize: 256, maxzoom: 19
+    };
+    const paper = {id: 'trip-paper', type: 'raster', source: 'trip-raster',
+        paint: {'raster-saturation': -.95, 'raster-contrast': -.28, 'raster-brightness-min': .2}};
+    const style = base || {version: 8, sources: {'trip-raster': raster}, layers: [paper]};
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
     const betweenRides = [...visits.values()].filter(v => v.after && v.before);
@@ -423,7 +389,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             event.preventDefault();
             details.open = true;
             // If the map isn't visible, let the article's scroll handler settle first.
-            const box = map.getContainer().getBoundingClientRect();
+            const box = panel.getBoundingClientRect();
             if (box.top < 0 || box.bottom > innerHeight) {
                 panel.scrollIntoView({block: 'center', behavior: 'instant'});
                 follow();
@@ -432,13 +398,13 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         });
     }
 
-    const overview = L.latLngBounds();
+    const overview = new gl.LngLatBounds();
     indexVisits(visits, pages, remap, expand);
     const byLeg = new Map();
     const byDate = new Map();
     for (const visit of visits.values()) {
         const {point} = visit.place;
-        if (point) overview.extend([point[1], point[0]]);
+        if (point) overview.extend(point);
         const first = visit.ids[0];
         if (visit.during && legs[first]?.mode === 'walk') continue;
         const dated = first == null || !(visit.during || visit.after || visit.before);
@@ -499,45 +465,26 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
     }
 
-    // Keep the full tracks for settled frames, distances and bounds. During
-    // flights, cache subpixel simplifications of each uninterrupted part.
-    const FlightLine = L.Polyline.extend({
-        _projectLatlngs(points, rings, bounds) {
-            if (this._renderer.flying && points === this._latlngs) {
-                const zoom = this._map.getZoom();
-                const tier = zoom <= 12 ? 12 : zoom <= 15 ? 15 : 18;
-                this.levels ??= {};
-                this.levels[tier] ??= points.map(part => {
-                    const pixels = part.map(ll => {
-                        const p = this._map.project(ll, tier);
-                        p.source = ll;
-                        return p;
-                    });
-                    return L.LineUtil.simplify(pixels, .5).map(p => p.source);
-                });
-                points = this.levels[tier];
-            }
-            L.Polyline.prototype._projectLatlngs.call(this, points, rings, bounds);
-        }
-    });
-    const paths = legs.map((leg, i) => {
-        const parts = (leg.parts || [leg.shape]).filter(Boolean).map(id => shapes[id]);
+    // Keep one immutable source. Selection changes only layer filters.
+    const features = [], extraCredits = new Set();
+    const paths = legs.map((leg, id) => {
+        const parts = (leg.parts || [leg.shape]).filter(Boolean).map(key => shapes[key]);
         if (!parts.length) return null;
-        const credits = new Set(parts.map(f => f.properties.attribution).filter(Boolean));
-        for (const text of covered) credits.delete(text);
-        // Leaflet treats nested paths as one layer without drawing across gaps.
-        const paths = parts.map(f => f.geometry.coordinates.map(([x,y]) => [y,x]));
-        const path = new FlightLine(paths, {
-            dashArray: leg.mode === 'walk' ? '5 4' : null,
-            attribution: credits.size ? new Option([...credits].join(', ')).innerHTML : null
-        }).addTo(map);
-        path.bindTooltip(document.createTextNode(lines[leg.line]?.name || leg.label || leg.journey.replaceAll('-', ' ')));
-        path.on('click', () => show([i]));
-        overview.extend(path.getBounds());
-        return path;
+        const bounds = new gl.LngLatBounds();
+        const coordinates = parts.map(({properties, geometry}) => {
+            const text = properties.attribution;
+            if (text && !covered.has(text)) extraCredits.add(text);
+            for (const point of geometry.coordinates) bounds.extend(point);
+            return geometry.coordinates;
+        });
+        overview.extend(bounds);
+        features.push({type: 'Feature', id, geometry: {type: 'MultiLineString', coordinates},
+            properties: {walk: leg.mode === 'walk', color: colors[leg.line] || null,
+                title: lines[leg.line]?.name || leg.label || leg.journey.replaceAll('-', ' ')}});
+        return {bounds, coordinates};
     });
     const distances = legs.map((leg, i) => leg.mode === 'walk' && paths[i]
-        ? walkDistance(paths[i].getLatLngs()) : '');
+        ? walkDistance(paths[i].coordinates.map(part => part.map(p => gl.LngLat.convert(p)))) : '');
 
     function walkRow(row, leg, distance) {
         row.className = 'trip-walk';
@@ -573,12 +520,104 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     const markers = new Map();
     for (const [id, stop] of Object.entries(stops)) {
         if (!stop.point) continue;
-        const [x,y] = stop.point;
-        const marker = L.circleMarker([y,x], {radius: 5, weight: 3, color: '#253846', fillColor: '#fff', fillOpacity: 1});
-        marker.bindTooltip(document.createTextNode([stop.name, stop.en].filter(Boolean).join(' · ')));
-        markers.set(id, marker);
-        overview.extend(marker.getLatLng());
+        markers.set(id, stop.point);
+        overview.extend(stop.point);
     }
+    for (const text of extraCredits) attribution.push(new Option(text).innerHTML);
+    const fit = {padding: 32, maxZoom: 16};
+    let map;
+    try {
+        map = new gl.Map({
+            canvasContextAttributes: {powerPreference: 'low-power'},
+            container: canvas, style, scrollZoom: false, dragRotate: false, pitchWithRotate: false,
+            bounds: overview.isEmpty() ? undefined : overview, fitBoundsOptions: fit,
+            pixelRatio: Math.min(devicePixelRatio, 1.5), attributionControl: false,
+            fadeDuration: 0, maxZoom: 18, renderWorldCopies: false
+        });
+    } catch (error) {
+        if (!(error instanceof gl.GPUInitializationError)) throw error;
+        canvas.hidden = true;
+        layout.classList.add('trip-list-only');
+        notice.textContent = 'Map unavailable on this device. Showing the itinerary.';
+    }
+
+    let shown = new Set();
+    function mountLayers() {
+        let ready = false;
+        map.touchZoomRotate.disableRotation();
+        map.addControl(new gl.NavigationControl({showCompass: false}), 'top-left');
+        map.addControl(new gl.AttributionControl({customAttribution: attribution}));
+        const layers = [
+            {id: 'trip-rides', walk: false, active: false},
+            {id: 'trip-walks', walk: true, active: false},
+            {id: 'trip-active-rides', walk: false, active: true},
+            {id: 'trip-active-walks', walk: true, active: true}
+        ];
+        const routes = layers.map(layer => layer.id);
+        const highlight = ids => {
+            if (!ready) return;
+            const selected = ['in', ['id'], ['literal', ids]];
+            for (const {id, walk, active} of layers) {
+                map.setFilter(id, ['all', ['==', ['get', 'walk'], walk],
+                    active ? selected : ['!', selected]]);
+                if (!active) map.setPaintProperty(id, 'line-opacity', ids.length ? .12 : .95);
+            }
+            map.getSource('trip-stops').setData({type: 'FeatureCollection',
+                features: [...shown].map(id => ({type: 'Feature',
+                    geometry: {type: 'Point', coordinates: markers.get(id)},
+                    properties: {title: [stops[id].name, stops[id].en].filter(Boolean).join(' · ')}}))});
+        };
+        map.once('style.load', () => {
+            map.addSource('trip-routes', {type: 'geojson', data: {type: 'FeatureCollection', features}});
+            for (const {id, walk, active} of layers) {
+                map.addLayer({id, type: 'line', source: 'trip-routes',
+                    layout: {'line-join': 'round', 'line-cap': 'round'},
+                    paint: {'line-color': ['coalesce', ['get', 'color'], active ? '#d21e35' : '#16647a'],
+                        'line-width': active ? 5 : 3, 'line-opacity': .95,
+                        ...(walk ? {'line-dasharray': [1.5, 1.6]} : {})}});
+            }
+            map.addSource('trip-stops', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
+            map.addLayer({id: 'trip-stations', type: 'circle', source: 'trip-stops',
+                paint: {'circle-radius': 5, 'circle-color': '#fff',
+                    'circle-stroke-width': 3, 'circle-stroke-color': '#253846'}});
+            ready = true;
+            highlight(selectedIds);
+        });
+        // Preserve the journey and camera if the vector service is unavailable.
+        let received = false, failures = 0;
+        map.on('sourcedata', e => {
+            if (e.sourceId === 'shortbread' && e.tile && e.tile.state === 'loaded') received = true;
+        });
+        map.on('error', e => {
+            if (!base || received || e.sourceId !== 'shortbread' || ++failures < 2) {
+                console.warn(e.error);
+                return;
+            }
+            received = true;
+            for (const layer of base.layers) if (layer.source === 'shortbread') map.removeLayer(layer.id);
+            map.removeSource('shortbread');
+            map.addSource('trip-raster', raster);
+            map.addLayer(paper, ready ? routes[0] : undefined);
+        });
+        const tooltip = new gl.Popup({closeButton: false, closeOnClick: false, offset: 10});
+        map.on('mousemove', e => {
+            if (!ready) return;
+            const hit = map.queryRenderedFeatures(e.point, {layers: [...routes, 'trip-stations']})[0];
+            map.getCanvas().style.cursor = hit ? 'pointer' : '';
+            if (!hit) return tooltip.remove();
+            tooltip.setLngLat(e.lngLat);
+            if (!tooltip.isOpen()) tooltip.addTo(map);
+            tooltip.setText(hit.properties.title);
+        });
+        map.on('mouseout', () => tooltip.remove());
+        map.on('click', e => {
+            if (!ready) return;
+            const hit = map.queryRenderedFeatures(e.point, {layers: routes})[0];
+            if (hit) show([hit.id]);
+        });
+        return highlight;
+    }
+    const highlight = map && mountLayers();
 
     function sign(parent, id, station) {
         const line = lines[id];
@@ -657,7 +696,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
         for (const visit of visible) {
             const {place} = visit;
-            const point = L.latLng(place.point[1], place.point[0]);
+            const point = place.point;
             const leader = element(labels, 'span');
             leader.className = 'trip-pin-leader';
             const pin = control(labels, '', [place.name, place.en].filter(Boolean).join(' · '));
@@ -668,7 +707,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             pin.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' +
                 (pinPaths[place.kind] || pinPaths.landmark) +
                 '" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>';
-            L.DomEvent.disableClickPropagation(pin);
+            pin.addEventListener('click', e => e.stopPropagation());
             pin.onclick = () => focusPlace(visit);
             const label = element(labels, 'div', place.name);
             label.className = 'trip-place-label';
@@ -682,7 +721,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             if (!leg.line) continue;
             if (leg.next === 'through') throughStops.add(leg.via.at(-1));
             if (paths[i]) {
-                const points = paths[i].getLatLngs()[0];
+                const points = paths[i].coordinates[0];
                 const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
                 addLabel([leg.line], lines[leg.line].name, false, candidates);
             }
@@ -695,7 +734,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         for (const [id, companies] of [...stopsToLabel].sort((a, b) => b[1].size - a[1].size)) {
             const marker = markers.get(id);
             if (marker) addLabel(throughStops.has(id) && !events.has(id) ? [] : companies.values(),
-                stops[id].name, true, [marker.getLatLng()]);
+                stops[id].name, true, [marker]);
         }
         for (const entry of [...entries, ...pins]) {
             entry.w = entry.node.offsetWidth;
@@ -706,8 +745,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     function drawLabels() {
         const placed = [];
         for (const [id, marker] of markers) {
-            if (!map.hasLayer(marker)) continue;
-            const {x, y} = map.latLngToContainerPoint(marker.getLatLng());
+            if (!shown.has(id)) continue;
+            const {x, y} = map.project(marker);
             const group = icons.get(id);
             const r = group ? 10 : 7;
             const halfWidth = group ? 9 * group.length : r;
@@ -716,10 +755,10 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             });
             placed.push({left: x-halfWidth, right: x+halfWidth, top: y-r, bottom: y+r});
         }
-        const size = map.getSize();
+        const size = {x: canvas.clientWidth, y: canvas.clientHeight};
         function place({node, points, w, h, offsetX = 0, offsetY = 0}) {
             for (const point of points) {
-                const position = map.latLngToContainerPoint(point);
+                const position = map.project(point);
                 const x = position.x + offsetX, y = position.y + offsetY;
                 if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
                 const positions = [
@@ -746,7 +785,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                          [24,-24], [-24,-24], [24,24], [-24,24]];
         for (const entry of pins) {
             const {pin, points, visit, node, leader} = entry;
-            const {x, y} = map.latLngToContainerPoint(points[0]);
+            const {x, y} = map.project(points[0]);
             pin.hidden = leader.hidden = true;
             node.style.visibility = 'hidden';
             if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
@@ -775,12 +814,10 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         entries.forEach(place);
         for (const entry of pins) {
             if (!entry.pin.hidden && entry.visit !== focusedVisit &&
-                (selectedIds.length || map.getZoom() >= 14)) place(entry);
+                (selectedIds.length || map.getZoom() >= 13)) place(entry);
         }
-        reserved = placed;
-        background?.redrawLabels();
     }
-    map.on('move moveend', drawLabels);
+    map?.on('move', drawLabels);
 
     // Keep rows mounted so selections preserve scroll, focus and expanded places.
     function renderLeg(parent, i) {
@@ -885,8 +922,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     prevDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
     nextDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
 
-    // Leaflet stop() snaps fractional zoom and loads tiles for the cancelled view.
-    const scheduleView = viewScheduler(() => map._stop());
+    let initial = true;
+    const scheduleView = viewScheduler(() => map.stop());
     function show(ids, animate = true, reveal = true, focus = null) {
         focusedVisit = focus;
         placeCard(focus);
@@ -902,28 +939,21 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         currentDay = day;
         next.disabled = segmentTarget(segments, day, ids, 1) === undefined;
         updateStack(active, reveal);
-        scheduleView(animate && map.getZoom() != null,
-            () => renderSelection(ids, active, selectedDays, animate, focus));
+        if (map) scheduleView(animate && !initial,
+            burst => renderSelection(ids, active, selectedDays, animate && !burst, focus));
     }
 
     function renderSelection(ids, active, selectedDays, animate, focus) {
         notice.textContent = '';
-        const bounds = L.latLngBounds();
+        const bounds = new gl.LngLatBounds();
         const events = new Map();
         const stations = new Set();
-        highlighted = paths.filter((path, i) => path && (!active.size || active.has(i)));
         let missing = 0;
         legs.forEach((leg, i) => {
             const selected = active.has(i);
-            paths[i]?.setStyle({
-                color: colors[leg.line] || (selected ? '#d21e35' : '#16647a'),
-                opacity: !ids.length || selected ? 0.95 : 0.12,
-                weight: selected ? 5 : 3
-            });
             if (!selected || leg.mode === 'gap') return;
             if (paths[i]) {
-                paths[i].bringToFront();
-                bounds.extend(paths[i].getBounds());
+                bounds.extend(paths[i].bounds);
             } else missing++;
             if (!leg.line) return;
             leg.via.forEach(id => stations.add(id));
@@ -934,33 +964,25 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 events.get(stop).add(role);
             }
         });
-        for (const [id, marker] of markers) {
-            if (stations.has(id)) {
-                marker.addTo(map);
-                bounds.extend(marker.getLatLng());
-            } else marker.remove();
-        }
+        shown = new Set([...stations].filter(id => markers.has(id)));
+        for (const id of shown) bounds.extend(markers.get(id));
+        highlight(ids);
         const visible = visibleVisits(visits, active, focus, selectedDays);
-        for (const {place} of visible) bounds.extend([place.point[1], place.point[0]]);
-        if (ids.length && !bounds.isValid()) {
+        for (const {place} of visible) bounds.extend(place.point);
+        if (ids.length && bounds.isEmpty()) {
             notice.textContent = 'No mapped route for this section. Showing the trip overview.';
         } else if (missing) notice.textContent = ids.every(i => !paths[i])
             ? 'Station locations only · track geometry unavailable.'
             : 'Some routes are not mapped yet.';
         prepareLabels(events, visible);
-        if (map.getZoom() != null) drawLabels();
+        drawLabels();
         const location = focus?.place.point;
-        const target = location ? L.latLngBounds([[location[1], location[0]]])
-            : ids.length && bounds.isValid() ? bounds : overview;
-        const fit = {padding: [28, stations.size ? 52 : 26], maxZoom: 17};
-        if (!target.isValid()) {
-            map.fitWorld();
-        } else if (animate && map.getZoom() != null &&
-                   !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-            map.flyToBounds(target, {...fit, duration: 1.2});
-        } else {
-            map.fitBounds(target, {...fit, animate: false});
-        }
+        const target = location ? new gl.LngLatBounds(location, location)
+            : ids.length && !bounds.isEmpty() ? bounds : overview;
+        const motion = animate && !initial && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const padding = Math.min(stations.size ? 52 : 28, canvas.clientHeight / 4, canvas.clientWidth / 4);
+        if (!target.isEmpty()) map.fitBounds(target, {...fit, padding, duration: motion ? 1200 : 0});
+        initial = false;
     }
     // The initial open also queues a toggle. follow() has already fitted it.
     let wasClosed = false;
@@ -968,7 +990,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         if (!details.open) wasClosed = true;
         else if (wasClosed) {
             wasClosed = false;
-            map.invalidateSize();
+            map?.resize();
             show(selectedIds, false, true, focusedVisit);
         }
     };
@@ -989,13 +1011,14 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         panel.classList.toggle('trip-docked', shouldDock);
         space.style.height = shouldDock ? inlineHeight + 'px' : '';
     }
-    let lastSize = L.point(canvas.clientWidth, canvas.clientHeight);
+    const canvasSize = () => [canvas.clientWidth, canvas.clientHeight].join('x');
+    let lastSize = canvasSize();
     new ResizeObserver(() => {
-        if (!details.open || !canvas.clientWidth) return;
-        const size = L.point(canvas.clientWidth, canvas.clientHeight);
-        if (size.equals(lastSize)) return;
+        if (!map || !details.open || !canvas.clientWidth) return;
+        const size = canvasSize();
+        if (size === lastSize) return;
         lastSize = size;
-        map.invalidateSize({pan: false});
+        map?.resize();
         show(selectedIds, false, true, focusedVisit);
     }).observe(canvas);
     let current;

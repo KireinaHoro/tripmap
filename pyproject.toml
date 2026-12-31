@@ -12,4 +12,4 @@ dependencies = ["Markdown>=3.4"]
 packages = ["tripmap"]
 
 [tool.setuptools.package-data]
-tripmap = ["static/*", "static/leaflet/*", "static/leaflet/images/*"]
+tripmap = ["static/*"]
