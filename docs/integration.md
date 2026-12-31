@@ -33,7 +33,11 @@ MARKDOWN = {
 
 The optional `credits` argument is a dictionary keyed by trip ID. Its values
 are trusted HTML for Leaflet attribution. Supply these from site configuration
-and keep untrusted text out of this field.
+and keep untrusted text out of this field. The basemap credits OpenStreetMap
+contributors and links the ODbL terms. To replace a route credit with a
+shorter linked label, put the exact original credit in the link’s
+`data-attribution` attribute. The archive retains its full source metadata.
+Other route credits remain visible.
 
 Include these tags in the article template's head. The generated URLs assume
 the site is served from the domain root.

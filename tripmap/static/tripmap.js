@@ -224,6 +224,16 @@ function visibleVisits(visits, active, focus, pages = []) {
     return [...visible.values()].sort((a,b) => Number(b === focus) - Number(a === focus));
 }
 
+// Only exact, site-declared aliases may replace extra route credits.
+function coveredCredits(content) {
+    const covered = new Set([content.textContent, '© OpenStreetMap contributors (ODbL)',
+        '© OpenStreetMap contributors · ODbL']);
+    for (const link of content.querySelectorAll('a[data-attribution]')) {
+        covered.add(link.dataset.attribution);
+    }
+    return covered;
+}
+
 function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}) {
     const {visits, walkPlaces} = placeVisits(places);
     const {days, remap} = displayTimeline(sourceDays, walkPlaces);
@@ -287,20 +297,23 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
     });
     const map = L.map(canvas, {scrollWheelZoom: false, renderer: new FlightCanvas()});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-    }).addTo(map);
-    // Prefer the linked site credit when a shape supplies the same plain text.
+    const attribution = [
+        '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors · ODbL</a>'
+    ];
     const siteCredit = document.createElement('template');
     siteCredit.innerHTML = credit || '';
-    if (credit) map.attributionControl.addAttribution(credit);
+    if (credit) attribution.push(credit);
     if (signs.credits) {
         const link = document.createElement('a');
         link.href = signs.credits;
         link.textContent = 'Symbols';
-        map.attributionControl.addAttribution(link.outerHTML);
+        attribution.push(link.outerHTML);
     }
+    const covered = coveredCredits(siteCredit.content);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: attribution.join(' | ')
+    }).addTo(map);
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
     const betweenRides = [...visits.values()].filter(v => v.after && v.before);
@@ -442,7 +455,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         const parts = (leg.parts || [leg.shape]).filter(Boolean).map(id => shapes[id]);
         if (!parts.length) return null;
         const credits = new Set(parts.map(f => f.properties.attribution).filter(Boolean));
-        credits.delete(siteCredit.content.textContent);
+        for (const text of covered) credits.delete(text);
         // Leaflet treats nested paths as one layer without drawing across gaps.
         const paths = parts.map(f => f.geometry.coordinates.map(([x,y]) => [y,x]));
         const path = L.polyline(paths, {

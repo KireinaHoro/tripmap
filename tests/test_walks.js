@@ -154,3 +154,12 @@ assert.deepEqual(pinsFor(6), ['next']);
 assert.deepEqual(pinsFor(5,6), ['hotel','next']);
 assert.deepEqual(pinsFor(7), ['next']);
 assert.deepEqual(pinsFor(8), []);
+
+const covered = browser.coveredCredits({
+    textContent: 'Graph | Router',
+    querySelectorAll: () => [{dataset:{attribution:'Graph data © Example'}}]
+});
+assert(covered.has('© OpenStreetMap contributors (ODbL)'));
+assert(covered.has('Graph data © Example'));
+assert(covered.has('Graph | Router'));
+assert(!covered.has('Additional survey · © OpenStreetMap contributors (ODbL)'));
