@@ -66,21 +66,21 @@ screens. Keep the map in the same scrolling container as the article.
 
 ## Optional vector basemap
 
-Serve the `jpn-oev-basemap` flake’s default output under `/basemap/`,
-including the decoder licences. Load its script between Leaflet and
-Tripmap with the same deferred script ordering.
+Serve the [Japan ÖV basemap](https://github.com/KireinaHoro/jpn-oev-basemap)
+flake’s default output under `/basemap/`, including the decoder licences.
+Load Leaflet first, then the layer, then Tripmap. Set the tile URL on
+the Tripmap script.
 
 ```html
-<script defer src="/basemap/renderer.js"
+<script defer src="/basemap/renderer.js"></script>
+<script defer src="/trips/assets/tripmap.js"
         data-tiles="https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt"></script>
 ```
 
-The script registers `window.tripmapBasemap(map, attribution, redraw, fallback)`.
-It returns a function that draws background names around occupied screen
-rectangles. Call `redraw` when tiles arrive. Call `fallback` after removing
-the custom layer if the source fails. Without a renderer, Tripmap uses
-its raster basemap. Change the URL in the site template to switch to another
-Shortbread v1 endpoint. See the [tile policies](cartography.md#current-rendering-and-data-provenance).
+Tripmap supplies a label filter that reserves the rectangles occupied by
+station markers, line names, POIs and active routes. It switches to raster
+tiles if the layer reports a failed source. Omitting the vector script or
+tile URL also selects raster tiles. See the [tile policies](cartography.md#current-rendering-and-data-provenance).
 
 ## Japan railway provider
 
@@ -109,7 +109,13 @@ python -m tripmap.osm kansai.osm.json.gz kansai-2026.osm.json kansai-2026.trip.z
 The mapping assigns archive line IDs to lists of OSM relation IDs, for
 example `{"portliner": [6031863, 7712867]}`. Review service variants and
 branches when selecting relations. The graph must include all selected
-relations. Build it with `rail_index.py` from jpn-oev-basemap.
+relations. To rebuild it, install Python osmium 4.4.0 and run
+[the graph builder](../tools/rail_index.py) from the Tripmap checkout
+with a regional OSM PBF and the same mapping used for resolution.
+
+```sh
+python tools/rail_index.py kansai.osm.pbf kansai-2026.osm.json > kansai.osm.json.gz
+```
 
 The resolver matches Japanese station names against `name` and `name:ja`
 and checks operator and mode tags where available. Existing points and

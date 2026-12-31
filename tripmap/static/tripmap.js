@@ -1,5 +1,6 @@
 'use strict';
 
+const basemapURL = document.currentScript?.dataset.tiles;
 const panel = document.querySelector('#trip-map');
 if (panel) {
     fetch(panel.dataset.url).then(response => {
@@ -337,8 +338,30 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             className: 'trip-raster', maxZoom: 19, attribution: creditLine
         }).addTo(map);
     }
-    const drawBaseLabels = window.tripmapBasemap?.(map, creditLine, drawLabels, rasterBasemap);
-    if (!drawBaseLabels) rasterBasemap();
+    let background, reserved = [], highlighted = [];
+    function allowBaseLabel(box, label) {
+        if (reserved.some(r => box.left < r.right && box.right > r.left &&
+            box.top < r.bottom && box.bottom > r.top)) return false;
+        // Keep city captions clear of the selected route. Only Tripmap knows
+        // which polylines represent highlighted journeys.
+        if (!['city', 'state_capital', 'capital'].includes(label.kind)) return true;
+        for (let x = box.left + 9; x < box.right - 5; x += 11) {
+            const point = map.containerPointToLayerPoint([x, (box.top + box.bottom) / 2]);
+            if (highlighted.some(path => path.closestLayerPoint(point)?.distance < 11)) return false;
+        }
+        return true;
+    }
+    if (basemapURL && L.jpnOevBasemap) {
+        background = L.jpnOevBasemap(basemapURL, {
+            attribution: creditLine, labelFilter: allowBaseLabel
+        });
+        background.once('sourceerror', () => {
+            background.remove();
+            background = null;
+            rasterBasemap();
+        });
+        background.addTo(map);
+    } else rasterBasemap();
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
     const betweenRides = [...visits.values()].filter(v => v.after && v.before);
@@ -754,7 +777,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             if (!entry.pin.hidden && entry.visit !== focusedVisit &&
                 (selectedIds.length || map.getZoom() >= 14)) place(entry);
         }
-        drawBaseLabels?.(placed);
+        reserved = placed;
+        background?.redrawLabels();
     }
     map.on('move moveend', drawLabels);
 
@@ -887,6 +911,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         const bounds = L.latLngBounds();
         const events = new Map();
         const stations = new Set();
+        highlighted = paths.filter((path, i) => path && (!active.size || active.has(i)));
         let missing = 0;
         legs.forEach((leg, i) => {
             const selected = active.has(i);

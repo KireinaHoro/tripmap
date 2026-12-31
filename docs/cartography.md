@@ -38,9 +38,10 @@ public personal blog as publication when checking rights.
 Tripmap uses Leaflet. Sites can load the
 [jpn-oev-basemap renderer](https://github.com/KireinaHoro/jpn-oev-basemap)
 for client-side styling of Shortbread vector tiles. Muted water and woodland
-give context to the rail network. Background names yield to itinerary labels.
+give context to the rail network. Tripmap reserves space for itinerary labels and selected routes through the
+[optional Leaflet layer](integration.md#optional-vector-basemap).
 The default raster layer is desaturated separately.
-It draws supplied paths and station points independently. Missing geometry
+Tripmap draws supplied paths and station points independently. Missing geometry
 stays missing. Station positions can frame a journey without suggesting an
 alignment between them. Background rails describe the general network.
 The offline graph determines the actual highlighted trip paths.
