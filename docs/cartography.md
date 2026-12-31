@@ -37,7 +37,8 @@ public personal blog as publication when checking rights.
 
 MapLibre GL JS renders the [optional vector style](integration.md#optional-vector-basemap)
 or a muted raster background. Separate GeoJSON layers draw walking tracks,
-rides and stations. Line names, pictograms and clickable places remain HTML
+rides and stations. Walks keep the same red dashed stroke at every selection
+level. Unselected paths fade into the background. Line names, pictograms and clickable places remain HTML
 overlays. They avoid one another but do not participate in MapLibre’s symbol
 collision detection.
 

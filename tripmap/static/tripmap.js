@@ -572,9 +572,11 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             for (const {id, walk, active} of layers) {
                 map.addLayer({id, type: 'line', source: 'trip-routes',
                     layout: {'line-join': 'round', 'line-cap': 'round'},
-                    paint: {'line-color': ['coalesce', ['get', 'color'], active ? '#d21e35' : '#16647a'],
-                        'line-width': active ? 5 : 3, 'line-opacity': .95,
-                        ...(walk ? {'line-dasharray': [1.5, 1.6]} : {})}});
+                    paint: walk
+                        ? {'line-color': '#d21e35', 'line-width': 4, 'line-dasharray': [1.5, 1.6],
+                           'line-opacity': .95}
+                        : {'line-color': ['coalesce', ['get', 'color'], '#16647a'],
+                           'line-width': active ? 5 : 3, 'line-opacity': .95}});
             }
             map.addSource('trip-stops', {type: 'geojson', data: {type: 'FeatureCollection', features: []}});
             map.addLayer({id: 'trip-stations', type: 'circle', source: 'trip-stops',
