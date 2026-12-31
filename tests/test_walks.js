@@ -112,28 +112,31 @@ assert.equal(browser.visibleVisits(poi.visits, new Set([5]))[0], stay2);
 assert.equal(browser.visibleVisits(poi.visits, new Set([2])).length, 0);
 assert.equal(browser.visibleVisits(poi.visits, new Set([0,5]), stay2)[0], stay2);
 
-const stay = {date:'2026-12-10', after:'arrival', before:'departure', legs:[0], departure:3};
+
+const stay = {date:'2026-12-10', after:'arrival', before:'departure', legs:[1], departure:5};
 const scoped = browser.placeVisits({
     lodging: {kind:'lodging', point:[135,35], visits:[{...stay, id:'hotel'}]},
     soba: {kind:'restaurant', point:[135,35], visits:[{...stay, id:'soba'}]},
-    cafe: {kind:'cafe', point:[135.2,35], visits:[{id:'coffee',date:'2026-12-11',legs:[1,2]}]}
+    lunch: {kind:'restaurant', point:[135,35], visits:[
+        {id:'lunch', date:'2026-12-11', after:'train', before:'liner', legs:[2], departure:3}]},
+    cafe: {kind:'cafe', point:[135,35], visits:[{id:'coffee',date:'2026-12-11',legs:[2,3,4]}]},
+    next: {kind:'lodging', point:[135,35], visits:[
+        {id:'next',date:'2026-12-12',after:'walk',before:'bus',legs:[6],departure:7}]}
 });
 const pages = [
-    {label:'2026-12-10', ids:[0]}, {label:'2026-12-11', ids:[1,2]},
-    {label:'2026-12-12', ids:[3,4]}
+    {label:'2026-12-10', ids:[0,1]}, {label:'2026-12-11', ids:[2,3,4]},
+    {label:'2026-12-12', ids:[5,6]}, {label:'2026-12-13', ids:[7,8]}
 ];
-const shapes = {walk:{geometry:{coordinates:[[134.98,35],[135.02,35]]}}};
-browser.indexVisits(scoped.visits, pages, [{},{},{shape:'walk'},{},{}],
-    shapes, {}, ids => ids, ids => ids);
+browser.indexVisits(scoped.visits, pages, ids => ids, ids => ids);
 const pinsFor = (...ids) => Array.from(browser.visibleVisits(scoped.visits, new Set(ids), null, pages), v => v.id);
-assert.deepEqual(pinsFor(0), ['hotel','soba']);
-assert.deepEqual(pinsFor(1,2), ['hotel','coffee']);
-assert.deepEqual(pinsFor(1), []);
-assert.deepEqual(pinsFor(2), ['hotel']);
-assert.deepEqual(pinsFor(3), ['hotel']);
-assert.deepEqual(pinsFor(2,3), ['hotel']);
-assert.equal(browser.nearLeg([135,35], {via:['station']}, {}, {station:{point:[135,35.004]}}), true);
-assert.equal(browser.nearLeg([135,35], {parts:['a','b']}, {
-    a:{geometry:{coordinates:[[134.98,35],[134.99,35]]}},
-    b:{geometry:{coordinates:[[135.01,35],[135.02,35]]}}
-}, {}), false);
+assert.deepEqual(pinsFor(0), []);
+assert.deepEqual(pinsFor(1), ['hotel','soba']);
+assert.deepEqual(pinsFor(2,3,4), ['hotel','lunch','coffee']);
+assert.deepEqual(pinsFor(2), ['hotel','lunch']);
+assert.deepEqual(pinsFor(3), ['lunch']);
+assert.deepEqual(pinsFor(4), ['hotel']);
+assert.deepEqual(pinsFor(5), ['hotel']);
+assert.deepEqual(pinsFor(6), ['next']);
+assert.deepEqual(pinsFor(5,6), ['hotel','next']);
+assert.deepEqual(pinsFor(7), ['next']);
+assert.deepEqual(pinsFor(8), []);

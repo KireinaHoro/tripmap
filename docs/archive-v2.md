@@ -231,6 +231,10 @@ All keys shown are required. Use JSON null for an unavailable nullable value.
   strictly later in itinerary order than `after`. If only the day is known,
   set all three to null. Never create a transfer, journey or GPS track to
   fill missing evidence.
+- Segment pins follow these anchors regardless of distance. For a meal
+  after the last ride, leave `before` null. For lodging, set `before` to
+  the checkout journey so each night links the final segment of that day
+  and the first segment of the following day to the hotel.
 - `confidence` is `confirmed` for explicit evidence of a visit or `inferred`
   for a well-supported deduction. A nearby GPS point alone cannot identify
   a restaurant or hotel. Report ambiguous alternatives in chat and omit

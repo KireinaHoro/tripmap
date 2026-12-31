@@ -185,37 +185,13 @@ function placeVisits(places) {
     return {visits, walkPlaces};
 }
 
-// Project each recorded part separately so gaps never become imagined paths.
-function nearLeg([lon, lat], leg, shapes, stops) {
-    const scale = 111195 * Math.cos(lat * Math.PI / 180);
-    const limit = 500 ** 2;
-    for (const id of leg.via || []) {
-        const point = stops[id]?.point;
-        if (point && ((point[0]-lon)*scale)**2 + ((point[1]-lat)*111195)**2 <= limit) return true;
-    }
-    for (const id of leg.parts || [leg.shape]) {
-        let x, y;
-        for (const [lng, latitude] of shapes[id]?.geometry.coordinates || []) {
-            const a = (lng-lon)*scale, b = (latitude-lat)*111195;
-            if (a*a + b*b <= limit) return true;
-            if (x !== undefined) {
-                const dx = a-x, dy = b-y;
-                const t = -(x*dx + y*dy) / (dx*dx + dy*dy);
-                if (t > 0 && t < 1 && (x+t*dx)**2 + (y+t*dy)**2 <= limit) return true;
-            }
-            x = a;
-            y = b;
-        }
-    }
-    return false;
-}
-
-function indexVisits(visits, pages, legs, shapes, stops, remap, expand) {
+function indexVisits(visits, pages, remap, expand) {
     for (const visit of visits.values()) {
         visit.ids = expand(remap(visit.legs));
         const departure = visit.departure == null ? [] : expand(remap([visit.departure]));
-        const checkout = visit.place.kind === 'lodging'
-            ? pages.find(day => day.ids.includes(departure[0]))?.label : null;
+        const lodging = visit.place.kind === 'lodging';
+        const checkout = lodging && visit.before
+            ? pages.find(day => day.ids.includes(departure[0] ?? visit.ids[0]))?.label : null;
         const anchors = visit.after || visit.before || visit.during
             ? new Set([...visit.ids, ...departure]) : new Set();
         visit.dates = [];
@@ -223,11 +199,11 @@ function indexVisits(visits, pages, legs, shapes, stops, remap, expand) {
         for (const day of pages) {
             if (day.label < visit.date || day.label > (checkout || visit.date)) continue;
             visit.dates.push(day.label);
-            for (const i of day.ids) {
-                if (anchors.has(i) || (visit.place.point && nearLeg(visit.place.point, legs[i], shapes, stops))) {
-                    visit.related.push(i);
-                }
-            }
+            // A stay spans nights. A hotel change can put different lodgings
+            // on the first and last segments of the same day.
+            if (checkout && day.label > visit.date) anchors.add(day.ids[0]);
+            if (checkout && day.label < checkout) anchors.add(day.ids.at(-1));
+            visit.related.push(...day.ids.filter(i => anchors.has(i)));
         }
     }
 }
@@ -393,7 +369,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     }
 
     const overview = L.latLngBounds();
-    indexVisits(visits, pages, legs, shapes, stops, remap, expand);
+    indexVisits(visits, pages, remap, expand);
     const byLeg = new Map();
     const byDate = new Map();
     for (const visit of visits.values()) {
