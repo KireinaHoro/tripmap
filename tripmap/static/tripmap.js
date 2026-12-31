@@ -65,11 +65,13 @@ function rideGroups(legs) {
 }
 
 // Use the original neighbours, even when the picker selects disjoint rides.
-function stationActions(legs) {
+function stationActions(legs, visits = []) {
     function boundary(a, b) {
         if (!a?.line || !b?.line || a.next === 'through') return null;
         if (a.next === 'transfer') return 'change';
         if (a.via.at(-1) !== b.via[0]) return null;
+        // A visit can end at a different stop on the return journey.
+        if (visits.some(v => v.after === a.journey && v.before === b.journey)) return 'visit';
         // An independent return ride can follow an unrecorded visit.
         return a.line === b.line && b.via.slice(1).some(stop => a.via.slice(0, -1).includes(stop))
             ? 'visit' : 'change';
@@ -301,7 +303,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     }
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
-    const dailyActions = days.map(day => stationActions(day.legs));
+    const betweenRides = [...visits.values()].filter(v => v.after && v.before);
+    const dailyActions = days.map(day => stationActions(day.legs, betweenRides));
     const actions = dailyActions.flat();
     const itineraryActions = days.flatMap((day, i) => stackActions(day.legs, dailyActions[i]));
     const expand = ids => [...new Set(ids.flatMap(i => rides[i]))]

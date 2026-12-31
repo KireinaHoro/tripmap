@@ -91,6 +91,8 @@ highlights its rows and brings them into view.
 
 Doorway arrows indicate entry or exit. A two-way doorway marks an exit
 and return to the same stop, including a visit between independent rides.
+Link the visit with both `after` and `before` to mark the stopover even when
+the departing ride ends at a different destination.
 The map shows a single direction when only one of those rides is selected.
 Opposing arrows mark a change of vehicle. Through services keep a plain
 station dot at the line boundary.

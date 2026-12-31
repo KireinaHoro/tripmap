@@ -56,6 +56,20 @@ assert.equal(browser.stationActions(visit)[1].start, 'entry');
 visit[0].next = 'transfer';
 assert.equal(browser.stationActions(visit)[0].end, 'change');
 
+// The KCMI return ends at Trade Center, absent from the outbound anchors.
+const kcmi = [
+    {journey:'out', line:'portliner', via:['sannomiya','science'], next:'end'},
+    {journey:'back', line:'portliner', via:['science','trade-center'], next:'end'}
+];
+const stopover = [{after:'out', before:'back'}];
+const kcmiActions = browser.stationActions(kcmi, stopover);
+assert.equal(kcmiActions[0].end, 'exit');
+assert.equal(kcmiActions[1].start, 'entry');
+assert.equal(browser.stackActions(kcmi, kcmiActions)[0].end, 'reentry');
+assert.equal(browser.stationActions(kcmi, [{after:'out', before:'other'}])[0].end, 'change');
+kcmi[0].next = 'transfer';
+assert.equal(browser.stationActions(kcmi, stopover)[0].end, 'change');
+
 const groups = [[0], [2, 3, 4], [6, 7], [8, 9]];
 assert.equal(browser.adjacentDay(groups, [], 1), groups[0]);
 assert.equal(browser.adjacentDay(groups, [0], -1), undefined);
