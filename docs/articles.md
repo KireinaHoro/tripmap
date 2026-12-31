@@ -64,8 +64,8 @@ places. Selecting a place directly always opens that visit.
 
 ## Exploring the map
 
-The map loads Leaflet 1.9.4 from the extension and requests basemap tiles from
-OpenStreetMap in the reader's browser. The build runs offline. Use the map
+The map loads Leaflet 1.9.4 from the extension. The reader’s browser requests
+vector or raster tiles from the configured provider. The build runs offline. Use the map
 controls to inspect a day or journey independently of the prose. Scrolling
 across the next anchor resumes section tracking. A stop with a point can
 appear on its own even if the route shape is missing.

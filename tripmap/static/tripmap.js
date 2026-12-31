@@ -310,10 +310,14 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         attribution.push(link.outerHTML);
     }
     const covered = coveredCredits(siteCredit.content);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: attribution.join(' | ')
-    }).addTo(map);
+    const creditLine = attribution.join(' | ');
+    function rasterBasemap() {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            className: 'trip-raster', maxZoom: 19, attribution: creditLine
+        }).addTo(map);
+    }
+    const drawBaseLabels = window.tripmapBasemap?.(map, creditLine, drawLabels, rasterBasemap);
+    if (!drawBaseLabels) rasterBasemap();
     const legs = days.flatMap(day => day.legs);
     const rides = rideGroups(legs);
     const betweenRides = [...visits.values()].filter(v => v.after && v.before);
@@ -708,6 +712,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             if (!entry.pin.hidden && entry.visit !== focusedVisit &&
                 (selectedIds.length || map.getZoom() >= 14)) place(entry);
         }
+        drawBaseLabels?.(placed);
     }
     map.on('move moveend', drawLabels);
 

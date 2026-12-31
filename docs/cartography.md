@@ -35,15 +35,23 @@ public personal blog as publication when checking rights.
 
 ## Current rendering and data provenance
 
-Tripmap uses Leaflet and desaturates only the OpenStreetMap tile pane.
+Tripmap uses Leaflet. Sites can load the
+[jpn-oev-basemap renderer](https://github.com/KireinaHoro/jpn-oev-basemap)
+for client-side styling of Shortbread vector tiles. Muted water and woodland
+give context to the rail network. Background names yield to itinerary labels.
+The default raster layer is desaturated separately.
 It draws supplied paths and station points independently. Missing geometry
 stays missing. Station positions can frame a journey without suggesting an
-alignment between them. A custom vector basemap remains a design option.
+alignment between them. Background rails describe the general network.
+The offline graph determines the actual highlighted trip paths.
 
 - Retain the [Leaflet licence](../tripmap/static/leaflet/LICENSE), visible
   [OpenStreetMap attribution](https://www.openstreetmap.org/copyright)
   and compliance with the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/).
-  Standard tiles are fetched interactively. Do not bulk-download them.
+  Follow the [vector tile policy](https://operations.osmfoundation.org/policies/vector/)
+  when using OSM’s Shortbread endpoint. Fetch only visible tiles, retain the
+  browser referrer and respect HTTP cache headers. Do not prefetch or archive
+  either hosted tile source.
 - Record dataset, version, reference and attribution for public route shapes.
   Check permissions for modifications and redistribution separately for
   data, imagery, fonts and icons.

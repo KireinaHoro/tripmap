@@ -74,7 +74,7 @@
 #trip-map small { color: #526976; font-size: 12px; }
 #trip-map .leaflet-container img { max-width: none; }
 /* Quiet the basemap without fading the itinerary, controls or attribution. */
-#trip-map .leaflet-tile-pane {
+#trip-map .trip-raster {
     filter: grayscale(95%) contrast(72%) brightness(115%);
 }
 #trip-map .trip-labels {

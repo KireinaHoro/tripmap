@@ -64,6 +64,24 @@ The map is sticky within its containing block. Use site CSS to place
 `#trip-map` in a desktop gutter and keep it within the article on small
 screens. Keep the map in the same scrolling container as the article.
 
+## Optional vector basemap
+
+Serve the `jpn-oev-basemap` flake’s default output under `/basemap/`,
+including the decoder licences. Load its script between Leaflet and
+Tripmap with the same deferred script ordering.
+
+```html
+<script defer src="/basemap/renderer.js"
+        data-tiles="https://vector.openstreetmap.org/shortbread_v1/{z}/{x}/{y}.mvt"></script>
+```
+
+The script registers `window.tripmapBasemap(map, attribution, redraw, fallback)`.
+It returns a function that draws background names around occupied screen
+rectangles. Call `redraw` when tiles arrive. Call `fallback` after removing
+the custom layer if the source fails. Without a renderer, Tripmap uses
+its raster basemap. Change the URL in the site template to switch to another
+Shortbread v1 endpoint. See the [tile policies](cartography.md#current-rendering-and-data-provenance).
+
 ## Japan railway provider
 
 The OSM provider fills missing rail geometry in a new archive before Markdown
