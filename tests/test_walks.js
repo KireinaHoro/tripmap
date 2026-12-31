@@ -163,3 +163,27 @@ assert(covered.has('© OpenStreetMap contributors (ODbL)'));
 assert(covered.has('Graph data © Example'));
 assert(covered.has('Graph | Router'));
 assert(!covered.has('Additional survey · © OpenStreetMap contributors (ODbL)'));
+
+let now = 0, timer, stops = 0;
+const clock = {
+    performance: {now: () => now},
+    clearTimeout: id => { if (id === timer) timer = undefined; },
+    setTimeout: fn => timer = fn
+};
+const views = [];
+const schedule = browser.viewScheduler(() => stops++, clock);
+schedule(true, () => views.push(1));
+now += 100;
+schedule(true, () => views.push(2));
+now += 100;
+schedule(true, () => views.push(3));
+assert.deepEqual(views,[1]);
+assert.equal(stops,2);
+timer();
+assert.deepEqual(views,[1,3]);
+now += 500;
+schedule(true, () => views.push(4));
+schedule(true, () => views.push(5));
+schedule(false, () => views.push(6));
+assert.deepEqual(views,[1,3,4,6]);
+assert.equal(timer,undefined);

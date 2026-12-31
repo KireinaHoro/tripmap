@@ -234,6 +234,22 @@ function coveredCredits(content) {
     return covered;
 }
 
+// Respond immediately to isolated clicks. During a burst keep the stack
+// responsive and avoid requesting tiles for intermediate destinations.
+function viewScheduler(stop, clock = window) {
+    let pending, last = -Infinity;
+    return (animate, render) => {
+        clock.clearTimeout(pending);
+        const now = clock.performance.now();
+        const burst = animate && now - last < 180;
+        last = animate ? now : -Infinity;
+        if (burst) {
+            stop();
+            pending = clock.setTimeout(render, 180);
+        } else render();
+    };
+}
+
 function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}) {
     const {visits, walkPlaces} = placeVisits(places);
     const {days, remap} = displayTimeline(sourceDays, walkPlaces);
@@ -292,7 +308,12 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     const FlightCanvas = L.Canvas.extend({
         _onZoom(event) {
             if (!event.flyTo) return L.Canvas.prototype._onZoom.call(this, event);
-            this._onZoomEnd();
+            this.flying = true;
+            try {
+                this._onZoomEnd();
+            } finally {
+                this.flying = false;
+            }
             this._update();
         }
     });
@@ -455,6 +476,27 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
     }
 
+    // Keep the full tracks for settled frames, distances and bounds. During
+    // flights, cache subpixel simplifications of each uninterrupted part.
+    const FlightLine = L.Polyline.extend({
+        _projectLatlngs(points, rings, bounds) {
+            if (this._renderer.flying && points === this._latlngs) {
+                const zoom = this._map.getZoom();
+                const tier = zoom <= 12 ? 12 : zoom <= 15 ? 15 : 18;
+                this.levels ??= {};
+                this.levels[tier] ??= points.map(part => {
+                    const pixels = part.map(ll => {
+                        const p = this._map.project(ll, tier);
+                        p.source = ll;
+                        return p;
+                    });
+                    return L.LineUtil.simplify(pixels, .5).map(p => p.source);
+                });
+                points = this.levels[tier];
+            }
+            L.Polyline.prototype._projectLatlngs.call(this, points, rings, bounds);
+        }
+    });
     const paths = legs.map((leg, i) => {
         const parts = (leg.parts || [leg.shape]).filter(Boolean).map(id => shapes[id]);
         if (!parts.length) return null;
@@ -462,7 +504,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         for (const text of covered) credits.delete(text);
         // Leaflet treats nested paths as one layer without drawing across gaps.
         const paths = parts.map(f => f.geometry.coordinates.map(([x,y]) => [y,x]));
-        const path = L.polyline(paths, {
+        const path = new FlightLine(paths, {
             dashArray: leg.mode === 'walk' ? '5 4' : null,
             attribution: credits.size ? new Option([...credits].join(', ')).innerHTML : null
         }).addTo(map);
@@ -819,6 +861,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     prevDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, -1) ?? []);
     nextDay.onclick = () => show(adjacentDay(dayGroups, selectedIds, 1) ?? []);
 
+    // Leaflet stop() snaps fractional zoom and loads tiles for the cancelled view.
+    const scheduleView = viewScheduler(() => map._stop());
     function show(ids, animate = true, reveal = true, focus = null) {
         focusedVisit = focus;
         placeCard(focus);
@@ -834,6 +878,11 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         currentDay = day;
         next.disabled = segmentTarget(segments, day, ids, 1) === undefined;
         updateStack(active, reveal);
+        scheduleView(animate && map.getZoom() != null,
+            () => renderSelection(ids, active, selectedDays, animate, focus));
+    }
+
+    function renderSelection(ids, active, selectedDays, animate, focus) {
         notice.textContent = '';
         const bounds = L.latLngBounds();
         const events = new Map();
@@ -888,8 +937,12 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             map.fitBounds(target, {...fit, animate: false});
         }
     }
+    // The initial open also queues a toggle. follow() has already fitted it.
+    let wasClosed = false;
     details.ontoggle = () => {
-        if (details.open) {
+        if (!details.open) wasClosed = true;
+        else if (wasClosed) {
+            wasClosed = false;
             map.invalidateSize();
             show(selectedIds, false, true, focusedVisit);
         }
@@ -911,8 +964,12 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         panel.classList.toggle('trip-docked', shouldDock);
         space.style.height = shouldDock ? inlineHeight + 'px' : '';
     }
+    let lastSize = L.point(canvas.clientWidth, canvas.clientHeight);
     new ResizeObserver(() => {
         if (!details.open || !canvas.clientWidth) return;
+        const size = L.point(canvas.clientWidth, canvas.clientHeight);
+        if (size.equals(lastSize)) return;
+        lastSize = size;
         map.invalidateSize({pan: false});
         show(selectedIds, false, true, focusedVisit);
     }).observe(canvas);
