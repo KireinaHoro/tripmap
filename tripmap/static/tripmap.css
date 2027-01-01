@@ -259,3 +259,9 @@
 
 #trip-map .trip-layout.trip-list-only { display: block; }
 #trip-map .maplibregl-popup { pointer-events: none; }
+
+@container (width < 680px) {
+    #trip-map .trip-layout .trip-canvas { height: min(32vh, 270px); }
+    #trip-map .maplibregl-ctrl-attrib-inner { font: 11px/14px sans-serif; }
+    #trip-map .maplibregl-ctrl-attrib { margin: 0; }
+}

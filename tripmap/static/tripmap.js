@@ -786,7 +786,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
 
     // Query the placed symbols after tile layout, never during flight frames.
     const placeLayers = style.layers.filter(layer => layer.type === 'symbol' &&
-        layer['source-layer'] === 'place_labels').map(layer => layer.id);
+        (layer.source === 'geography' || ['place_labels', 'water_polygons_labels']
+            .includes(layer['source-layer']))).map(layer => layer.id);
     function settleLabels() {
         const layers = selectedIds.length ? [] : placeLayers.filter(id => map.getLayer(id));
         const credits = canvas.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();

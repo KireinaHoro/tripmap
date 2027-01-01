@@ -42,7 +42,7 @@ level. Unselected paths fade into the background.
 
 Line names, pictograms and clickable places remain HTML overlays. When
 the map settles in All, Tripmap checks pins and captions against MapLibre’s
-rendered Shortbread place names. A pin can move aside with a leader line
+rendered place, lake and coastal names. A pin can move aside with a leader line
 or hide if no position fits. The itinerary retains every visit.
 
 At startup Tripmap separates station names within 300 metres of matching
