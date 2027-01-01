@@ -255,6 +255,19 @@ function viewScheduler(stop, clock = window) {
     };
 }
 
+// Limit each exclusion to the station complex. Names recur across Japan.
+function stationFilter(original, visible) {
+    if (!visible.length) return original;
+    const matches = visible.map(({name, point}) => {
+        const stem = name.replace(/駅$/, '');
+        return ['all',
+            ['in', ['get', 'name'], ['literal', [stem, stem + '駅']]],
+            ['<', ['distance', {type: 'Point', coordinates: point}], 300]];
+    });
+    const keep = ['!', ['any', ...matches]];
+    return original ? ['all', original, keep] : keep;
+}
+
 function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}, gl, base) {
     const {visits, walkPlaces} = placeVisits(places);
     const {days, remap} = displayTimeline(sourceDays, walkPlaces);
@@ -685,7 +698,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         for (const [id, roles] of events) {
             if (markers.has(id)) icons.set(id, markerActions(roles).map(role => pictogram(labels, role)));
         }
-        function addLabel(ids, name, station, points) {
+        function addLabel(ids, name, points, station = null) {
             const node = element(labels, 'div');
             node.lang = language;
             node.className = station ? 'trip-stop' : 'trip-line';
@@ -694,7 +707,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 sign(node, id, station);
             }
             node.append(name);
-            entries.push({node, points});
+            entries.push({node, points, station});
         }
         for (const visit of visible) {
             const {place} = visit;
@@ -725,7 +738,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             if (paths[i]) {
                 const points = paths[i].coordinates[0];
                 const candidates = [0.5, 0.33, 0.67, 0.15, 0.85].map(f => points[Math.floor(points.length*f)]);
-                addLabel([leg.line], lines[leg.line].name, false, candidates);
+                addLabel([leg.line], lines[leg.line].name, candidates);
             }
             for (const stop of leg.via) {
                 if (!stopsToLabel.has(stop)) stopsToLabel.set(stop, new Map());
@@ -736,7 +749,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         for (const [id, companies] of [...stopsToLabel].sort((a, b) => b[1].size - a[1].size)) {
             const marker = markers.get(id);
             if (marker) addLabel(throughStops.has(id) && !events.has(id) ? [] : companies.values(),
-                stops[id].name, true, [marker]);
+                stops[id].name, [marker], id);
         }
         for (const entry of [...entries, ...pins]) {
             entry.w = entry.node.offsetWidth;
@@ -744,8 +757,34 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
     }
 
-    function drawLabels() {
-        const placed = [];
+    // Query the placed symbols after tile layout, never during flight frames.
+    const placeLayers = style.layers.filter(layer => layer.type === 'symbol' &&
+        layer['source-layer'] === 'place_labels').map(layer => layer.id);
+    const stationLayer = style.layers.find(layer => layer.id === 'station-names');
+    let replaced = '[]';
+    function settleLabels() {
+        const layers = selectedIds.length ? [] : placeLayers.filter(id => map.getLayer(id));
+        const credits = canvas.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
+        const reserved = [];
+        if (credits?.width) {
+            const box = canvas.getBoundingClientRect();
+            reserved.push({left: credits.left-box.left, right: credits.right-box.left,
+                top: credits.top-box.top, bottom: credits.bottom-box.top});
+        }
+        drawLabels(layers, reserved);
+        if (!stationLayer || !map.getLayer(stationLayer.id)) return;
+        const visible = entries.filter(entry => entry.station && entry.node.style.visibility === 'visible');
+        const key = JSON.stringify(visible.map(entry => entry.station));
+        if (key === replaced) return;
+        replaced = key;
+        map.setFilter(stationLayer.id, stationFilter(stationLayer.filter,
+            visible.map(entry => stops[entry.station])));
+    }
+    function drawLabels(layers = [], placed = []) {
+        function coversPlace(left, top, right, bottom) {
+            return layers.length > 0 && map.queryRenderedFeatures(
+                [[left, top], [right, bottom]], {layers}).length > 0;
+        }
         for (const [id, marker] of markers) {
             if (!shown.has(id)) continue;
             const {x, y} = map.project(marker);
@@ -774,6 +813,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                     if (top < 3 || top + h > size.y - 32 || (left < 46 && top < 83)) continue;
                     if (placed.some(r => left < r.right && left + w > r.left &&
                         top < r.bottom && top + h > r.top)) continue;
+                    if (coversPlace(left, top, left+w, top+h)) continue;
                     node.style.visibility = 'visible';
                     node.style.transform = 'translate(' + left + 'px,' + top + 'px)';
                     placed.push({left: left-3, right: left+w+3, top: top-2, bottom: top+h+2});
@@ -791,13 +831,17 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             pin.hidden = leader.hidden = true;
             node.style.visibility = 'hidden';
             if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
+            // Only displace an overview pin to clear a place name. Keep
+            // clustered venues collapsed instead of fanning out every pin.
+            const avoidName = coversPlace(x-14, y-14, x+14, y+14);
             for (const [dx, dy] of offsets) {
-                if (!selectedIds.length && (dx || dy)) break;
+                if (!selectedIds.length && !avoidName && (dx || dy)) break;
                 const cx = x + dx, cy = y + dy;
                 if (cx < 13 || cy < 13 || cx > size.x-13 || cy > size.y-30 ||
                     (cx < 52 && cy < 86)) continue;
                 if (visit !== focusedVisit && placed.some(r => cx-13 < r.right && cx+13 > r.left &&
                     cy-13 < r.bottom && cy+13 > r.top)) continue;
+                if (dx || dy ? coversPlace(cx-14, cy-14, cx+14, cy+14) : avoidName) continue;
                 entry.offsetX = dx;
                 entry.offsetY = dy;
                 pin.hidden = false;
@@ -819,7 +863,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 (selectedIds.length || map.getZoom() >= 13)) place(entry);
         }
     }
-    map?.on('move', drawLabels);
+    map?.on('move', () => drawLabels());
+    map?.on('idle', settleLabels);
 
     // Keep rows mounted so selections preserve scroll, focus and expanded places.
     function renderLeg(parent, i) {

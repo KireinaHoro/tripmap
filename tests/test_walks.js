@@ -187,3 +187,13 @@ schedule(true, () => views.push(5));
 schedule(false, () => views.push(6));
 assert.deepEqual(views,[1,3,4,6]);
 assert.equal(timer,undefined);
+
+// A trip label only replaces its nearby namesake. Restore the original
+// station filter when the last trip label leaves the screen.
+const stationRule = ['has', 'name'];
+const umeda = {name: '梅田駅', point: [135.498, 34.703]};
+const replacement = browser.stationFilter(stationRule, [umeda]);
+assert.deepEqual(JSON.parse(JSON.stringify(replacement)), ['all', stationRule, ['!', ['any',
+    ['all', ['in', ['get', 'name'], ['literal', ['梅田', '梅田駅']]],
+        ['<', ['distance', {type: 'Point', coordinates: umeda.point}], 300]]]]]);
+assert.equal(browser.stationFilter(stationRule, []), stationRule);

@@ -38,9 +38,18 @@ public personal blog as publication when checking rights.
 MapLibre GL JS renders the [optional vector style](integration.md#optional-vector-basemap)
 or a muted raster background. Separate GeoJSON layers draw walking tracks,
 rides and stations. Walks keep the same red dashed stroke at every selection
-level. Unselected paths fade into the background. Line names, pictograms and clickable places remain HTML
-overlays. They avoid one another but do not participate in MapLibre’s symbol
-collision detection.
+level. Unselected paths fade into the background.
+
+Line names, pictograms and clickable places remain HTML overlays. When
+the map settles in All, Tripmap checks pins and captions against MapLibre’s
+rendered Shortbread place names. A pin can move aside with a leader line
+or hide if no position fits. The itinerary retains every visit.
+
+A visible journey station label replaces its counterpart in the vector
+style’s `station-names` layer. Names must match within 300 metres, allowing
+an optional final 駅. This keeps nearby stations with distinct names and
+distant namesakes. If the journey label no longer fits, the basemap can
+show its name again. Raster tiles have no separate label layer.
 
 Tripmap draws supplied paths and station points independently. Missing geometry
 stays missing. Station positions can frame a journey without suggesting an
