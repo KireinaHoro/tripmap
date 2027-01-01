@@ -188,12 +188,33 @@ schedule(false, () => views.push(6));
 assert.deepEqual(views,[1,3,4,6]);
 assert.equal(timer,undefined);
 
-// A trip label only replaces its nearby namesake. Restore the original
-// station filter when the last trip label leaves the screen.
-const stationRule = ['has', 'name'];
-const umeda = {name: '梅田駅', point: [135.498, 34.703]};
-const replacement = browser.stationFilter(stationRule, [umeda]);
-assert.deepEqual(JSON.parse(JSON.stringify(replacement)), ['all', stationRule, ['!', ['any',
-    ['all', ['in', ['get', 'name'], ['literal', ['梅田', '梅田駅']]],
-        ['<', ['distance', {type: 'Point', coordinates: umeda.point}], 300]]]]]);
-assert.equal(browser.stationFilter(stationRule, []), stationRule);
+// Interrupt the Inari ride with a walk and return before the camera settles.
+// Neither direction should need an idle event or another tile layout.
+const base = {
+    sources: {shortbread: {type: 'vector'}},
+    layers: [{id: 'station-names', source: 'shortbread', 'source-layer': 'public_transport',
+              filter: ['has', 'name']}]
+};
+const inari = {name: '稲荷', point: [135.77, 34.97]};
+const sync = browser.stationLabels(base, [inari]);
+const changes = [];
+const map = {
+    getLayer: id => base.layers.find(layer => layer.id === id),
+    setFeatureState({source, sourceLayer, id}, {replaced}) {
+        assert.equal(source, 'shortbread');
+        assert.equal(sourceLayer, 'public_transport');
+        changes.push([id, replaced]);
+    }
+};
+assert.deepEqual(JSON.parse(JSON.stringify(base.layers[1].filter)), ['all', ['has', 'name'],
+    ['any', ['all', ['in', ['get', 'name'], ['literal', ['稲荷', '稲荷駅']]],
+        ['<', ['distance', {type: 'Point', coordinates: inari.point}], 300]]]]);
+sync(map, ['稲荷']);
+sync(map, ['稲荷']); // another movement frame
+sync(map, []);
+sync(map, ['稲荷駅']);
+assert.deepEqual(changes, [
+    ['稲荷', true], ['稲荷駅', true], ['稲荷', false], ['稲荷駅', false],
+    ['稲荷', true], ['稲荷駅', true]
+]);
+assert.equal(browser.stationLabels({layers: []}, [inari]), null);

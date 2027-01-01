@@ -255,17 +255,42 @@ function viewScheduler(stop, clock = window) {
     };
 }
 
-// Limit each exclusion to the station complex. Names recur across Japan.
-function stationFilter(original, visible) {
-    if (!visible.length) return original;
-    const matches = visible.map(({name, point}) => {
-        const stem = name.replace(/駅$/, '');
-        return ['all',
-            ['in', ['get', 'name'], ['literal', [stem, stem + '駅']]],
-            ['<', ['distance', {type: 'Point', coordinates: point}], 300]];
-    });
-    const keep = ['!', ['any', ...matches]];
-    return original ? ['all', original, keep] : keep;
+function stationNames(name) {
+    const stem = name.replace(/駅$/, '');
+    return [stem, stem + '駅'];
+}
+
+// Shortbread station points lack IDs. Limit name-based feature state to
+// trip stations, leaving distant namesakes in the normal basemap layer.
+function stationLabels(style, stops) {
+    const index = style.layers.findIndex(layer => layer.id === 'station-names');
+    if (index < 0 || !stops.length) return null;
+    const layer = style.layers[index];
+    const source = layer.source, sourceLayer = layer['source-layer'];
+    const tiles = style.sources[source];
+    if (tiles.type !== 'vector' || tiles.promoteId) return null;
+    tiles.promoteId = {[sourceLayer]: 'name'};
+    const nearby = ['any', ...stops.map(({name, point}) => ['all',
+        ['in', ['get', 'name'], ['literal', stationNames(name)]],
+        ['<', ['distance', {type: 'Point', coordinates: point}], 300]])];
+    const filter = rule => layer.filter ? ['all', layer.filter, rule] : rule;
+    style.layers.splice(index, 1,
+        {...layer, filter: filter(['!', nearby])},
+        {...layer, id: 'trip-base-stations', filter: filter(nearby),
+            paint: {...layer.paint, 'text-opacity': ['case',
+                ['boolean', ['feature-state', 'replaced'], false], 0, layer.paint?.['text-opacity'] ?? 1]}});
+
+    // Toggle paint in the same frame as HTML placement. Changing a filter
+    // here would send tiles back to the workers for asynchronous layout.
+    let previous = new Set();
+    return (map, visible) => {
+        if (!map.getLayer('trip-base-stations')) return;
+        const next = new Set(visible.flatMap(stationNames));
+        const update = (id, replaced) => map.setFeatureState({source, sourceLayer, id}, {replaced});
+        for (const id of previous) if (!next.has(id)) update(id, false);
+        for (const id of next) if (!previous.has(id)) update(id, true);
+        previous = next;
+    };
 }
 
 function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, language, credit, signs = {}}, gl, base) {
@@ -537,6 +562,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         overview.extend(stop.point);
     }
     for (const text of extraCredits) attribution.push(new Option(text).innerHTML);
+    const syncStations = stationLabels(style, [...markers.keys()].map(id => stops[id]));
     const fit = {padding: 32, maxZoom: 16};
     let map;
     try {
@@ -596,6 +622,7 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 paint: {'circle-radius': 5, 'circle-color': '#fff',
                     'circle-stroke-width': 3, 'circle-stroke-color': '#253846'}});
             ready = true;
+            drawLabels();
             highlight(selectedIds);
         });
         // Preserve the journey and camera if the vector service is unavailable.
@@ -760,8 +787,6 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
     // Query the placed symbols after tile layout, never during flight frames.
     const placeLayers = style.layers.filter(layer => layer.type === 'symbol' &&
         layer['source-layer'] === 'place_labels').map(layer => layer.id);
-    const stationLayer = style.layers.find(layer => layer.id === 'station-names');
-    let replaced = '[]';
     function settleLabels() {
         const layers = selectedIds.length ? [] : placeLayers.filter(id => map.getLayer(id));
         const credits = canvas.querySelector('.maplibregl-ctrl-attrib')?.getBoundingClientRect();
@@ -772,13 +797,6 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
                 top: credits.top-box.top, bottom: credits.bottom-box.top});
         }
         drawLabels(layers, reserved);
-        if (!stationLayer || !map.getLayer(stationLayer.id)) return;
-        const visible = entries.filter(entry => entry.station && entry.node.style.visibility === 'visible');
-        const key = JSON.stringify(visible.map(entry => entry.station));
-        if (key === replaced) return;
-        replaced = key;
-        map.setFilter(stationLayer.id, stationFilter(stationLayer.filter,
-            visible.map(entry => stops[entry.station])));
     }
     function drawLabels(layers = [], placed = []) {
         function coversPlace(left, top, right, bottom) {
@@ -858,6 +876,8 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
         if (focusedVisit && pins[0]?.visit === focusedVisit && !pins[0].pin.hidden) place(pins[0]);
         entries.forEach(place);
+        syncStations?.(map, entries.filter(entry => entry.station &&
+            entry.node.style.visibility === 'visible').map(entry => stops[entry.station].name));
         for (const entry of pins) {
             if (!entry.pin.hidden && entry.visit !== focusedVisit &&
                 (selectedIds.length || map.getZoom() >= 13)) place(entry);

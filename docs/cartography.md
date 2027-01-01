@@ -45,11 +45,11 @@ the map settles in All, Tripmap checks pins and captions against MapLibre’s
 rendered Shortbread place names. A pin can move aside with a leader line
 or hide if no position fits. The itinerary retains every visit.
 
-A visible journey station label replaces its counterpart in the vector
-style’s `station-names` layer. Names must match within 300 metres, allowing
-an optional final 駅. This keeps nearby stations with distinct names and
-distant namesakes. If the journey label no longer fits, the basemap can
-show its name again. Raster tiles have no separate label layer.
+At startup Tripmap separates station names within 300 metres of matching
+trip stops from the other names in `station-names`. A final 駅 is optional.
+As each journey label appears or disappears, MapLibre feature state changes
+the matching text opacity in the same placement pass, including during
+camera flights. Raster tiles have no separate label layer.
 
 Tripmap draws supplied paths and station points independently. Missing geometry
 stays missing. Station positions can frame a journey without suggesting an
