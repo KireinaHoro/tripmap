@@ -798,6 +798,10 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
         }
         drawLabels(layers, reserved);
     }
+    function markerExtent(id) {
+        const count = icons.get(id)?.length;
+        return count ? [9 * count, 10] : [7, 7];
+    }
     function drawLabels(layers = [], placed = []) {
         function coversPlace(left, top, right, bottom) {
             return layers.length > 0 && map.queryRenderedFeatures(
@@ -807,24 +811,26 @@ function renderTrip({days: sourceDays, places = {}, lines, stops, shapes, langua
             if (!shown.has(id)) continue;
             const {x, y} = map.project(marker);
             const group = icons.get(id);
-            const r = group ? 10 : 7;
-            const halfWidth = group ? 9 * group.length : r;
+            const [halfWidth, r] = markerExtent(id);
             group?.forEach((icon, n) => {
                 icon.style.transform = 'translate(' + (x-halfWidth+18*n) + 'px,' + (y-9) + 'px)';
             });
             placed.push({left: x-halfWidth, right: x+halfWidth, top: y-r, bottom: y+r});
         }
         const size = {x: canvas.clientWidth, y: canvas.clientHeight};
-        function place({node, points, w, h, offsetX = 0, offsetY = 0}) {
+        function place({node, points, w, h, station, offsetX = 0, offsetY = 0}) {
             for (const point of points) {
                 const position = map.project(point);
                 const x = position.x + offsetX, y = position.y + offsetY;
                 if (x < 0 || y < 0 || x > size.x || y > size.y) continue;
+                // Keep station names against the dot or the edge of its action icons.
+                const [dx, dy] = station ? markerExtent(station).map(n => n + 1) : [15, 15];
                 const positions = [
-                    [x - w/2, y - h - 15], [x - w/2, y + 15],
-                    [x + 15, y - h/2], [x - w - 15, y - h/2],
-                    [x - w/2, y - h - 33], [x - w/2, y + 33],
-                    [x - w, y - h - 15], [x, y + 15]
+                    [x - w/2, y - h - dy], [x - w/2, y + dy],
+                    [x + dx, y - h/2], [x - w - dx, y - h/2],
+                    ...(station ? [[x, y - h - dy], [x - w, y + dy]]
+                                : [[x - w/2, y - h - 33], [x - w/2, y + 33]]),
+                    [x - w, y - h - dy], [x, y + dy]
                 ];
                 for (const [preferred, top] of positions) {
                     const left = Math.max(4, Math.min(preferred, size.x - w - 4));
