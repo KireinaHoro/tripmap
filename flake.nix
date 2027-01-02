@@ -9,6 +9,13 @@
         "x86_64-linux" "aarch64-linux" "x86_64-darwin" "aarch64-darwin"
       ];
     in {
+      lib.mkRailIndex = { system, pbf, relations }:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          python = pkgs.python3.withPackages (ps: [ ps.osmium ]);
+        in pkgs.runCommand "tripmap-rail-index.json.gz" {} ''
+          ${python}/bin/python ${./tools/rail_index.py} ${pbf} ${relations} > "$out"
+        '';
       lib.mkTrip = { system, id, archive, index, relations, strict ? false }:
         let
           pkgs = nixpkgs.legacyPackages.${system};

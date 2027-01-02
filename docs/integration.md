@@ -86,36 +86,37 @@ backgrounds require WebGL 2. See [tile policies](cartography.md#current-renderin
 ## Japan railway provider
 
 The OSM provider fills missing rail geometry in a new archive before Markdown
-conversion. Keep the source ZIP, reviewed line-to-relation mapping and compressed
-graph together. The build runs offline.
+conversion. Keep the source ZIP, reviewed line-to-relation mapping and a
+pinned regional OSM extract recipe in the consuming project. Given a
+`pbf` from `pkgs.fetchurl` with a dated URL and hash, build the graph once
+and reuse it across trips with the same corridors.
 
 ```nix
-tripmap.lib.mkTrip {
-  inherit system;
+let
+  relations = ./tripmap-data/kansai-2026.osm.json;
+  index = tripmap.lib.mkRailIndex { inherit system pbf relations; };
+in tripmap.lib.mkTrip {
+  inherit system index relations;
   id = "kansai-2026";
   archive = ./tripmap-data/kansai-2026.trip.zip;
-  index = ./tripmap-data/kansai.osm.json.gz;
-  relations = ./tripmap-data/kansai-2026.osm.json;
   strict = true;
 }
 ```
 
-Use the output ZIP in the extension's input directory. For local inspection
-run this in the Tripmap development shell from the data directory.
-
-```sh
-python -m tripmap.osm kansai.osm.json.gz kansai-2026.osm.json kansai-2026.trip.zip /tmp/resolved --strict
-```
+The index derivation returns a single gzip file. The PBF must have a
+`.osm.pbf` or `.pbf` suffix so osmium recognises its format. Only the fetch
+needs network access. Use the resolved ZIP in the extension's input
+directory and publish the same index file for the graph download.
 
 The mapping assigns archive line IDs to lists of OSM relation IDs, for
 example `{"portliner": [6031863, 7712867]}`. Review service variants and
 branches when selecting relations. The graph must include all selected
-relations. To rebuild it, install Python osmium 4.4.0 and run
-[the graph builder](../tools/rail_index.py) from the Tripmap checkout
-with a regional OSM PBF and the same mapping used for resolution.
+relations. For a manual build, use [the graph builder](../tools/rail_index.py)
+with Python osmium and the same mapping used for resolution.
 
 ```sh
 python tools/rail_index.py kansai.osm.pbf kansai-2026.osm.json > kansai.osm.json.gz
+python -m tripmap.osm kansai.osm.json.gz kansai-2026.osm.json kansai-2026.trip.zip /tmp/resolved --strict
 ```
 
 The resolver matches Japanese station names against `name` and `name:ja`
